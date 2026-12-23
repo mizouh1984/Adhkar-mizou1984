@@ -1,6 +1,6 @@
-# أذكار اليوم والليلة — Enigma2 Full HD Plugin
+# Adhkar-mizou1984 — Enigma2 Full HD Plugin
 
-بلوجن **أذكار اليوم والليلة** لأجهزة **Enigma2** (OpenATV، OpenATV، OpenPLi، OpenBH، VTi، Egami، Pure2) بسكين **Full HD (1920×1080)** ودعم كامل للغة العربية.
+بلوجن **Adhkar-mizou1984** لأجهزة **Enigma2** (OpenATV، OpenATV، OpenPLi، OpenBH، VTi، Egami، Pure2) بسكين **Full HD (1920×1080)** ودعم كامل للغة العربية.
 
 ## المميزات الرئيسية
 
@@ -15,15 +15,15 @@
 ## التثبيت عبر Telnet / SSH
 
 ```bash
-wget -O /tmp/enigma2-plugin-extensions-adhkar_1.0.0_all.ipk "https://github.com/hamouzmizou1984/enigma2-plugin-extensions-adhkar/releases/download/v1.0.0/enigma2-plugin-extensions-adhkar_1.0.0_all.ipk"
-opkg install --force-overwrite /tmp/enigma2-plugin-extensions-adhkar_1.0.0_all.ipk
+wget -O /tmp/enigma2-plugin-extensions-adhkar-mizou1984_1.0.0_all.ipk "https://github.com/hamouzmizou1984/adhkar-mizou1984/releases/download/v1.0.0/enigma2-plugin-extensions-adhkar-mizou1984_1.0.0_all.ipk"
+opkg install --force-overwrite /tmp/enigma2-plugin-extensions-adhkar-mizou1984_1.0.0_all.ipk
 reboot
 ```
 
-أو عبر إرسال ملف `enigma2-plugin-extensions-adhkar_1.0.0_all.ipk` إلى مجلد `/tmp` باستخدام برنامج FTP / DCC ثم تنفيذ:
+أو عبر إرسال ملف `enigma2-plugin-extensions-adhkar-mizou1984_1.0.0_all.ipk` إلى مجلد `/tmp` باستخدام برنامج FTP / DCC ثم تنفيذ:
 
 ```bash
-opkg install --force-overwrite /tmp/enigma2-plugin-extensions-adhkar_1.0.0_all.ipk
+opkg install --force-overwrite /tmp/enigma2-plugin-extensions-adhkar-mizou1984_1.0.0_all.ipk
 ```
 
 ## استخدام أزرار الريموت داخل البلوجن
@@ -43,7 +43,7 @@ opkg install --force-overwrite /tmp/enigma2-plugin-extensions-adhkar_1.0.0_all.i
 - **وقت أذكار المساء:** `17:45` (مفعّل)
 - **التنبيه الدوري:** كل `30` دقيقة (مفعّل)
 - **الإحداثيات على الشاشة:** `X=310, Y=756, W=1300, H=268`
-- **رابط التحديث التلقائي:** `https://raw.githubusercontent.com/hamouzmizou1984/enigma2-plugin-extensions-adhkar/main/version.json`
+- **رابط التحديث التلقائي:** `https://raw.githubusercontent.com/hamouzmizou1984/adhkar-mizou1984/main/version.json`
 
 ## بناء ملف IPK تلقائياً عبر GitHub Actions
 

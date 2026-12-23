@@ -17,7 +17,7 @@ from Screens.Standby import TryQuitMainloop
 
 from . import PLUGIN_VERSION, UPDATE_CHECK_URL
 
-TMP_IPK_PATH = "/tmp/enigma2-plugin-extensions-adhkar-update.ipk"
+TMP_IPK_PATH = "/tmp/enigma2-plugin-extensions-adhkar-mizou1984-update.ipk"
 
 
 def parse_version_tuple(version_str):

@@ -33,7 +33,7 @@
     </screen>
 
     <!-- Full HD Settings Screen (Opened via MENU key) -->
-    <screen name="AdhkarSetup" position="center,center" size="1360,820" title="أذكار اليوم والليلة - الإعدادات" backgroundColor="#0f0c1f1a">
+    <screen name="AdhkarSetup" position="center,center" size="1360,820" title="Adhkar-mizou1984 - الإعدادات" backgroundColor="#0f0c1f1a">
         <eLabel position="0,0" size="1360,88" backgroundColor="#002c5448" zPosition="1" />
         <widget name="header_title" position="48,18" size="980,52" font="AdhkarTitle;36" foregroundColor="#00e3c47d" halign="right" valign="center" transparent="1" zPosition="2" />
         <widget name="header_version" position="48,26" size="260,36" font="AdhkarMeta;22" foregroundColor="#00b4c9c0" halign="left" valign="center" transparent="1" zPosition="2" />
@@ -57,7 +57,7 @@
     </screen>
 
     <!-- Full HD Adhkar Browser Screen -->
-    <screen name="AdhkarBrowserScreen" position="center,center" size="1360,760" title="تصفح أذكار اليوم والليلة" backgroundColor="#0f0c1f1a">
+    <screen name="AdhkarBrowserScreen" position="center,center" size="1360,760" title="Adhkar-mizou1984 - الأذكار" backgroundColor="#0f0c1f1a">
         <eLabel position="0,0" size="1360,82" backgroundColor="#002c5448" zPosition="1" />
         <widget name="cat_title" position="48,16" size="900,50" font="AdhkarTitle;34" foregroundColor="#00e3c47d" halign="right" valign="center" transparent="1" zPosition="2" />
         <widget name="counter" position="48,22" size="260,38" font="AdhkarMeta;24" foregroundColor="#00b4c9c0" halign="left" valign="center" transparent="1" zPosition="2" />

@@ -150,7 +150,7 @@ config.plugins.adhkar.show_menu_hint = ConfigEnableDisable(default=True)
 config.plugins.adhkar.show_repeat = ConfigEnableDisable(default=True)
 config.plugins.adhkar.show_source = ConfigEnableDisable(default=True)
 config.plugins.adhkar.auto_update_check = ConfigEnableDisable(default=True)
-config.plugins.adhkar.update_url = ConfigText(default="https://raw.githubusercontent.com/hamouzmizou1984/enigma2-plugin-extensions-adhkar/main/version.json", fixed_size=False)
+config.plugins.adhkar.update_url = ConfigText(default="https://raw.githubusercontent.com/hamouzmizou1984/adhkar-mizou1984/main/version.json", fixed_size=False)
 
 
 def shape_ar(text):
@@ -551,7 +551,7 @@ class AdhkarSetup(ConfigListScreen, Screen):
         configfile.save()
         self.session.open(
             MessageBox,
-            shape_ar("تم حفظ إعدادات بلوجن أذكار اليوم والليلة بنجاح."),
+            shape_ar("تم حفظ إعدادات بلوجن " + PLUGIN_NAME + " بنجاح."),
             MessageBox.TYPE_INFO,
             timeout=3,
         )
