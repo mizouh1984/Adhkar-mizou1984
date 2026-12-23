@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Adhkar-mizou1984 | بلوجن الأذكار لأجهزة Enigma2</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-dark: #090e17;
+            --card-bg: #111927;
+            --card-border: #1e293b;
+            --primary: #10b981;
+            --primary-glow: rgba(16, 185, 129, 0.25);
+            --gold: #f59e0b;
+            --text-main: #f1f5f9;
+            --text-muted: #94a3b8;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Cairo', sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            line-height: 1.7;
+            background-image: 
+                radial-gradient(circle at 15% 15%, rgba(16, 185, 129, 0.08) 0%, transparent 40%),
+                radial-gradient(circle at 85% 85%, rgba(245, 158, 11, 0.06) 0%, transparent 40%);
+            min-height: 100vh;
+        }
+
+        .container {
+            max-width: 1050px;
+            margin: 0 auto;
+            padding: 2rem 1.2rem;
+        }
+
+        /* Header / Hero */
+        .hero {
+            text-align: center;
+            padding: 3.5rem 1.5rem;
+            background: linear-gradient(145deg, #111927, #0c121e);
+            border: 1px solid var(--card-border);
+            border-radius: 20px;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.4);
+            position: relative;
+            overflow: hidden;
+            margin-bottom: 2.5rem;
+        }
+
+        .hero::before {
+            content: "";
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: linear-gradient(90deg, var(--gold), var(--primary), var(--gold));
+        }
+
+        .badge {
+            display: inline-block;
+            background: rgba(16, 185, 129, 0.15);
+            color: var(--primary);
+            border: 1px solid rgba(16, 185, 129, 0.3);
+            padding: 0.3rem 1rem;
+            border-radius: 50px;
+            font-size: 0.85rem;
+            font-weight: 700;
+            margin-bottom: 1.2rem;
+        }
+
+        .hero h1 {
+            font-size: 2.5rem;
+            font-weight: 800;
+            margin-bottom: 0.8rem;
+            background: linear-gradient(to left, #ffffff, #cbd5e1);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .hero p {
+            color: var(--text-muted);
+            font-size: 1.1rem;
+            max-width: 680px;
+            margin: 0 auto 2rem;
+        }
+
+        /* Stats Bar */
+        .stats-bar {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 1rem;
+            margin: 0 auto 2rem;
+            max-width: 720px;
+        }
+
+        .stat-box {
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid var(--card-border);
+            padding: 0.9rem;
+            border-radius: 12px;
+        }
+
+        .stat-value {
+            font-size: 1.4rem;
+            font-weight: 800;
+            color: var(--gold);
+        }
+
+        .stat-label {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+        }
+
+        /* Action Buttons */
+        .actions {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 1rem;
+        }
+
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.85rem 1.8rem;
+            border-radius: 12px;
+            font-weight: 700;
+            text-decoration: none;
+            transition: all 0.25s ease;
+            cursor: pointer;
+            border: none;
+            font-size: 1rem;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #10b981, #059669);
+            color: #fff;
+            box-shadow: 0 8px 25px var(--primary-glow);
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 12px 30px rgba(16, 185, 129, 0.4);
+        }
+
+        .btn-secondary {
+            background: rgba(255, 255, 255, 0.06);
+            color: var(--text-main);
+            border: 1px solid var(--card-border);
+        }
+
+        .btn-secondary:hover {
+            background: rgba(255, 255, 255, 0.12);
+            transform: translateY(-2px);
+        }
+
+        /* Sections */
+        .section-title {
+            font-size: 1.6rem;
+            font-weight: 800;
+            margin-bottom: 1.5rem;
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+            color: #fff;
+        }
+
+        .section-title::before {
+            content: "";
+            width: 5px;
+            height: 26px;
+            background: var(--primary);
+            border-radius: 4px;
+        }
+
+        /* Features Grid */
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+            gap: 1.3rem;
+            margin-bottom: 2.5rem;
+        }
+
+        .card {
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 16px;
+            padding: 1.6rem;
+            transition: transform 0.25s ease, border-color 0.25s ease;
+        }
+
+        .card:hover {
+            transform: translateY(-4px);
+            border-color: rgba(16, 185, 129, 0.4);
+        }
+
+        .card-icon {
+            font-size: 2rem;
+            margin-bottom: 0.8rem;
+        }
+
+        .card h3 {
+            font-size: 1.2rem;
+            margin-bottom: 0.5rem;
+            color: #fff;
+        }
+
+        .card p {
+            color: var(--text-muted);
+            font-size: 0.95rem;
+        }
+
+        /* Images Tags */
+        .images-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.7rem;
+            margin-bottom: 2.5rem;
+        }
+
+        .img-tag {
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            color: #e2e8f0;
+            padding: 0.45rem 1.1rem;
+            border-radius: 8px;
+            font-weight: 700;
+            font-size: 0.9rem;
+        }
+
+        /* Code / Telnet Box */
+        .terminal-box {
+            background: #060a10;
+            border: 1px solid #1e293b;
+            border-radius: 14px;
+            overflow: hidden;
+            margin-bottom: 2.5rem;
+        }
+
+        .terminal-header {
+            background: #111927;
+            padding: 0.7rem 1.2rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid #1e293b;
+        }
+
+        .terminal-header span {
+            font-size: 0.85rem;
+            color: var(--text-muted);
+            font-weight: 600;
+        }
+
+        .copy-btn {
+            background: rgba(16, 185, 129, 0.15);
+            color: var(--primary);
+            border: 1px solid rgba(16, 185, 129, 0.3);
+            padding: 0.3rem 0.9rem;
+            border-radius: 6px;
+            font-size: 0.8rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .copy-btn:hover {
+            background: var(--primary);
+            color: #fff;
+        }
+
+        .terminal-code {
+            padding: 1.2rem;
+            direction: ltr;
+            text-align: left;
+            font-family: Consolas, Monaco, monospace;
+            font-size: 0.9rem;
+            color: #38bdf8;
+            overflow-x: auto;
+            white-space: pre-wrap;
+            word-break: break-all;
+        }
+
+        /* Footer */
+        footer {
+            text-align: center;
+            padding: 2rem 1rem;
+            border-top: 1px solid var(--card-border);
+            color: var(--text-muted);
+            font-size: 0.9rem;
+            margin-top: 3rem;
+        }
+
+        footer a {
+            color: var(--primary);
+            text-decoration: none;
+            font-weight: 700;
+        }
+
+        @media (max-width: 600px) {
+            .hero h1 { font-size: 1.9rem; }
+            .hero { padding: 2.2rem 1rem; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <!-- Hero Section -->
+        <header class="hero">
+            <div class="badge">✨ Full HD Enigma2 Plugin</div>
+            <h1>Adhkar-mizou1984</h1>
+            <p>
+                بلوجن الأذكار اليومية المصمم خصيصاً لأجهزة Enigma2 بواجهة عربية كاملة وعالية الدقة، يجمع بين البساطة والفخامة مع عدّاد تسبيح ذكي وإشعارات دورية على الشاشة.
+            </p>
+
+            <!-- Live GitHub Stats -->
+            <div class="stats-bar">
+                <div class="stat-box">
+                    <div class="stat-value" id="latest-version">v1.0.0</div>
+                    <div class="stat-label">أحدث إصدار</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-value" id="total-downloads">--</div>
+                    <div class="stat-label">إجمالي التحميلات</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-value" id="github-stars">--</div>
+                    <div class="stat-label">نجوم GitHub</div>
+                </div>
+            </div>
+
+            <div class="actions">
+                <a href="https://github.com/mizouh1984/Adhkar-mizou1984/releases/latest" id="download-btn" class="btn btn-primary" target="_blank">
+                    ⬇️ تحميل أحدث إصدار (.ipk)
+                </a>
+                <a href="https://github.com/mizouh1984/Adhkar-mizou1984" class="btn btn-secondary" target="_blank">
+                    💻 المستودع على GitHub
+                </a>
+            </div>
+        </header>
+
+        <!-- Features Section -->
+        <h2 class="section-title">مميزات البلوجن</h2>
+        <div class="grid">
+            <div class="card">
+                <div class="card-icon">📿</div>
+                <h3>أقسام شاملة للأذكار</h3>
+                <p>يضم أذكار الصباح والمساء، أذكار بعد الصلاة، أذكار النوم والاستيقاظ، وتسابيح منوعة مرتبة بطريقة مريحة للعين.</p>
+            </div>
+            <div class="card">
+                <div class="card-icon">🔢</div>
+                <h3>عدّاد تفاعلي بزر OK</h3>
+                <p>سهولة التصفح والعدّ مباشرة عبر الريموت كنترول باستخدام زر OK مع الانتقال السلس بين الأذكار.</p>
+            </div>
+            <div class="card">
+                <div class="card-icon">🔔</div>
+                <h3>شريط تنبيهات تلقائي</h3>
+                <p>ميزة إظهار أذكار عشوائية أو دورية كشريط أنيق أعلى الشاشة أثناء مشاهدة القنوات دون إزعاج.</p>
+            </div>
+            <div class="card">
+                <div class="card-icon">🖥️</div>
+                <h3>سكين Full HD (1920x1080)</h3>
+                <p>تصميم عصري وواضح مهيأ للشاشات الكبيرة مع تباين مريح وخطوط عربية واضحة تماماً.</p>
+            </div>
+            <div class="card">
+                <div class="card-icon">🔄</div>
+                <h3>دعم التحديث التلقائي</h3>
+                <p>مرتبط بملف version.json للتحقق من وجود تحديثات جديدة وتنبيهك فور توفرها.</p>
+            </div>
+            <div class="card">
+                <div class="card-icon">⚡</div>
+                <h3>خفيف وسريع</h3>
+                <p>لا يستهلك موارد الجهاز أو الذاكرة العشوائية، ويعمل بسلاسة على مختلف معالجات أجهزة الاستقبال.</p>
+            </div>
+        </div>
+
+        <!-- Supported Images -->
+        <h2 class="section-title">الصور المدعومة</h2>
+        <div class="images-list">
+            <span class="img-tag">OpenATV</span>
+            <span class="img-tag">OpenPLi</span>
+            <span class="img-tag">OpenBH</span>
+            <span class="img-tag">VTi</span>
+            <span class="img-tag">EGAMI</span>
+            <span class="img-tag">Pure2</span>
+        </div>
+
+        <!-- Telnet Installation -->
+        <h2 class="section-title">التثبيت عبر Telnet / SSH</h2>
+        <p style="color: var(--text-muted); margin-bottom: 1rem;">
+            انسخ الأمر التالي والصقه في نافذة Telnet / PuTTY لتثبيت البلوجن مباشرة على جهازك:
+        </p>
+        <div class="terminal-box">
+            <div class="terminal-header">
+                <span>أمر التثبيت السريع (wget)</span>
+                <button class="copy-btn" onclick="copyCommand()">نسخ الأمر</button>
+            </div>
+            <div class="terminal-code" id="install-cmd">wget -q --no-check-certificate "https://raw.githubusercontent.com/mizouh1984/Adhkar-mizou1984/main/install.sh" -O - | /bin/sh</div>
+        </div>
+
+        <footer>
+            <p>
+                تطوير وبرمجة: <a href="https://github.com/mizouh1984" target="_blank">mizouh1984</a> &copy; 2026 | جميع الحقوق محفوظة
+            </p>
+        </footer>
+    </div>
+
+    <script>
+        const REPO = "mizouh1984/Adhkar-mizou1984";
+
+        async function fetchGitHubStats() {
+            try {
+                // Fetch Repo info (Stars)
+                const repoRes = await fetch(`https://api.github.com/repos/${REPO}`);
+                if (repoRes.ok) {
+                    const repoData = await repoRes.json();
+                    document.getElementById("github-stars").textContent = repoData.stargazers_count ?? 0;
+                }
+
+                // Fetch Releases info (Latest Version & Downloads)
+                const relRes = await fetch(`https://api.github.com/repos/${REPO}/releases`);
+                if (relRes.ok) {
+                    const releases = await relRes.json();
+                    if (releases.length > 0) {
+                        const latest = releases[0];
+                        document.getElementById("latest-version").textContent = latest.tag_name;
+                        
+                        let totalDownloads = 0;
+                        let ipkUrl = latest.html_url;
+
+                        releases.forEach(rel => {
+                            rel.assets.forEach(asset => {
+                                totalDownloads += asset.download_count;
+                                if (rel === latest && asset.name.endsWith(".ipk")) {
+                                    ipkUrl = asset.browser_download_url;
+                                }
+                            });
+                        });
+
+                        document.getElementById("total-downloads").textContent = totalDownloads;
+                        document.getElementById("download-btn").href = ipkUrl;
+                    } else {
+                        document.getElementById("total-downloads").textContent = "0";
+                    }
+                }
+            } catch (error) {
+                console.error("GitHub API Error:", error);
+            }
+        }
+
+        function copyCommand() {
+            const cmd = document.getElementById("install-cmd").textContent.trim();
+            navigator.clipboard.writeText(cmd).then(() => {
+                const btn = document.querySelector(".copy-btn");
+                btn.textContent = "تم النسخ ✓";
+                setTimeout(() => { btn.textContent = "نسخ الأمر"; }, 2000);
+            });
+        }
+
+        fetchGitHubStats();
+    </script>
+</body>
+</html>
