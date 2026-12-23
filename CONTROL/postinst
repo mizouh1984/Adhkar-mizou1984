@@ -1,0 +1,13 @@
+#!/bin/sh
+echo ""
+echo "=============================================="
+echo "  Enigma2 Adhkar Full HD Plugin v1.0.0"
+echo "  Installed successfully!"
+echo "  Press MENU inside the plugin for settings."
+echo "=============================================="
+if [ -d "/usr/lib/enigma2/python/Plugins/Extensions/Adhkar" ]; then
+    chmod 644 /usr/lib/enigma2/python/Plugins/Extensions/Adhkar/*.py 2>/dev/null || true
+    chmod 644 /usr/lib/enigma2/python/Plugins/Extensions/Adhkar/*.xml 2>/dev/null || true
+    chmod 644 /usr/lib/enigma2/python/Plugins/Extensions/Adhkar/*.json 2>/dev/null || true
+fi
+exit 0

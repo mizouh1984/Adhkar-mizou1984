@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<keymap>
+    <map context="AdhkarOverlayActions">
+        <key id="KEY_OK" mapto="next" flags="m" />
+        <key id="KEY_RIGHT" mapto="next" flags="m" />
+        <key id="KEY_LEFT" mapto="prev" flags="m" />
+        <key id="KEY_EXIT" mapto="close" flags="m" />
+        <key id="KEY_ESC" mapto="close" flags="m" />
+        <key id="KEY_RED" mapto="close" flags="m" />
+        <key id="KEY_GREEN" mapto="update" flags="m" />
+        <key id="KEY_YELLOW" mapto="switchCategory" flags="m" />
+        <key id="KEY_BLUE" mapto="browse" flags="m" />
+        <key id="KEY_MENU" mapto="openSettings" flags="m" />
+        <key id="KEY_MENU" mapto="openSettings" flags="m" />
+    </map>
+</keymap>
