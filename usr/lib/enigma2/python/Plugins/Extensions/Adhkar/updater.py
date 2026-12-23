@@ -53,7 +53,10 @@ class AdhkarAutoUpdater(object):
         self.update_url = (update_url or UPDATE_CHECK_URL).strip()
         self.silent = silent
         self.container = eConsoleAppContainer()
-        self.container.appClosed.append(self._on_install_finished)
+        try:
+            self._app_closed_conn = self.container.appClosed.connect(self._on_install_finished)
+        except Exception:
+            self.container.appClosed.append(self._on_install_finished)
         self._result = None
         self._timer = eTimer()
         try:
@@ -62,6 +65,8 @@ class AdhkarAutoUpdater(object):
             self._timer.callback.append(self._handle_result_ui)
 
     def start_check(self):
+        self._result = None
+        self._timer.start(250, False)
         thread = threading.Thread(target=self._worker_check)
         thread.daemon = True
         thread.start()
@@ -83,9 +88,11 @@ class AdhkarAutoUpdater(object):
             }
         except Exception as exc:
             self._result = {"ok": False, "error": str(exc)}
-        self._timer.start(100, True)
 
     def _handle_result_ui(self):
+        if self._result is None:
+            return
+        self._timer.stop()
         res = self._result or {}
         if not res.get("ok"):
             if not self.silent:

@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 from __future__ import absolute_import
 
+import io
 import json
 import os
 
@@ -10,7 +11,7 @@ DATA_JSON_PATH = os.path.join(PLUGIN_DIR, "adhkar_data.json")
 
 def load_adhkar_data():
     try:
-        with open(DATA_JSON_PATH, "r") as handle:
+        with io.open(DATA_JSON_PATH, "r", encoding="utf-8") as handle:
             data = json.load(handle)
         if isinstance(data, dict):
             return data

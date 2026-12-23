@@ -1,11 +1,12 @@
 # -*- coding: utf-8 -*-
 from __future__ import absolute_import, print_function
 
+import io
 import os
 import time
 from datetime import datetime
 
-from enigma import addFont, eLabel, ePoint, eSize, eTimer, gFont, gRGB, parseColor
+from enigma import addFont, eTimer
 from Plugins.Plugin import PluginDescriptor
 from Components.ActionMap import ActionMap
 from Components.ConfigList import ConfigListScreen
@@ -107,6 +108,8 @@ def _register_arabic_font():
         "/usr/share/fonts/ae_AlHor.ttf",
         "/usr/share/fonts/ae_AlMothnna.ttf",
         "/usr/share/fonts/DejaVuSans.ttf",
+        "/usr/share/fonts/LiberationSans-Regular.ttf",
+        "/usr/share/fonts/OpenSans-Regular.ttf",
     ]
     for path in candidates:
         if os.path.exists(path):
@@ -117,6 +120,22 @@ def _register_arabic_font():
                 return path
             except Exception:
                 pass
+    try:
+        for root, _dirs, files in os.walk("/usr/share/fonts"):
+            for fname in sorted(files):
+                if fname.lower().endswith(".ttf") and (
+                    "arabic" in fname.lower() or "amiri" in fname.lower() or "dejavu" in fname.lower() or "naskh" in fname.lower()
+                ):
+                    fpath = os.path.join(root, fname)
+                    try:
+                        addFont(fpath, "AdhkarTitle", 100, False)
+                        addFont(fpath, "AdhkarBody", 100, False)
+                        addFont(fpath, "AdhkarMeta", 100, False)
+                        return fpath
+                    except Exception:
+                        continue
+    except Exception:
+        pass
     return None
 
 
@@ -253,7 +272,7 @@ def build_dynamic_overlay_skin():
 
 def _load_static_skin_screen(name):
     try:
-        with open(SKIN_PATH, "r") as handle:
+        with io.open(SKIN_PATH, "r", encoding="utf-8") as handle:
             content = handle.read()
         marker = '<screen name="' + name + '"'
         start = content.find(marker)
@@ -310,6 +329,7 @@ class AdhkarOverlay(Screen):
             self.cycle_timer.callback.append(self._on_timer_tick)
 
         self.onLayoutFinish.append(self._render_current)
+        self.onClose.append(self.cycle_timer.stop)
         if self.auto_close and self.items:
             duration_ms = int(config.plugins.adhkar.display_duration.value) * 1000
             self.cycle_timer.start(duration_ms, False)
@@ -482,30 +502,40 @@ class AdhkarSetup(ConfigListScreen, Screen):
         Screen.__init__(self, session)
         self.cfg = config.plugins.adhkar
         self.list = []
-        ConfigListScreen.__init__(self, self.list, session=session, on_change=self._rebuild_list)
+        ConfigListScreen.__init__(self, self.list, session=session)
 
         self["header_title"] = Label(shape_ar(PLUGIN_NAME + " — إعدادات البلوجن"))
         self["header_version"] = Label("v" + PLUGIN_VERSION + " · Full HD")
-        self["status_bar"] = Label(shape_ar("استخدم الأسهم للتعديل وزر الأخضر للتحديث التلقائي من GitHub"))
+        self["status_bar"] = Label(shape_ar("الأخضر: حفظ · الأصفر: معاينة · الأزرق: تحديث تلقائي من GitHub"))
         self["key_red"] = Label(shape_ar("إلغاء"))
-        self["key_green"] = Label(shape_ar("حفظ / تحديث"))
+        self["key_green"] = Label(shape_ar("حفظ"))
         self["key_yellow"] = Label(shape_ar("معاينة فورية"))
-        self["key_blue"] = Label(shape_ar("تصفح الأذكار"))
+        self["key_blue"] = Label(shape_ar("تحديث تلقائي"))
 
         self["actions"] = ActionMap(
             ["SetupActions", "ColorActions", "MenuActions"],
             {
                 "save": self.save_settings,
-                "ok": self.save_settings,
                 "cancel": self.close_without_save,
                 "red": self.close_without_save,
-                "green": self.check_update_now,
+                "green": self.save_settings,
                 "yellow": self.preview_overlay,
-                "blue": self.open_browser,
-                "menu": self.save_settings,
+                "blue": self.check_update_now,
+                "menu": self.open_browser,
             },
             -2,
         )
+        self._rebuild_list()
+        self.cfg.position_preset.addNotifier(self._on_preset_changed, initial_call=False)
+        self.onClose.append(self._cleanup_notifiers)
+
+    def _cleanup_notifiers(self):
+        try:
+            self.cfg.position_preset.removeNotifier(self._on_preset_changed)
+        except Exception:
+            pass
+
+    def _on_preset_changed(self, _element=None):
         self._rebuild_list()
 
     def _rebuild_list(self):
@@ -543,11 +573,15 @@ class AdhkarSetup(ConfigListScreen, Screen):
             getConfigListEntry(shape_ar("رابط التحديث التلقائي (GitHub)"), self.cfg.update_url),
         ])
         self["config"].list = entries
-        self["config"].l.setList(entries)
+        if hasattr(self["config"], "setList"):
+            self["config"].setList(entries)
+        elif hasattr(self["config"], "l") and self["config"].l is not None:
+            self["config"].l.setList(entries)
 
     def save_settings(self):
         for entry in self["config"].list:
-            entry[1].save()
+            if len(entry) > 1 and hasattr(entry[1], "save"):
+                entry[1].save()
         configfile.save()
         self.session.open(
             MessageBox,
@@ -559,7 +593,8 @@ class AdhkarSetup(ConfigListScreen, Screen):
 
     def close_without_save(self):
         for entry in self["config"].list:
-            entry[1].cancel()
+            if len(entry) > 1 and hasattr(entry[1], "cancel"):
+                entry[1].cancel()
         self.close(False)
 
     def preview_overlay(self):

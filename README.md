@@ -15,15 +15,15 @@
 ## التثبيت عبر Telnet / SSH
 
 ```bash
-wget -O /tmp/enigma2-plugin-extensions-adhkar-mizou1984_1.0.0_all.ipk "https://github.com/hamouzmizou1984/adhkar-mizou1984/releases/download/v1.0.0/enigma2-plugin-extensions-adhkar-mizou1984_1.0.0_all.ipk"
-opkg install --force-overwrite /tmp/enigma2-plugin-extensions-adhkar-mizou1984_1.0.0_all.ipk
+wget -O /tmp/enigma2-plugin-extensions-adhkar-mizou1984_1.0.1_all.ipk "https://github.com/hamouzmizou1984/adhkar-mizou1984/releases/download/v1.0.1/enigma2-plugin-extensions-adhkar-mizou1984_1.0.1_all.ipk"
+opkg install --force-overwrite /tmp/enigma2-plugin-extensions-adhkar-mizou1984_1.0.1_all.ipk
 reboot
 ```
 
-أو عبر إرسال ملف `enigma2-plugin-extensions-adhkar-mizou1984_1.0.0_all.ipk` إلى مجلد `/tmp` باستخدام برنامج FTP / DCC ثم تنفيذ:
+أو عبر إرسال ملف `enigma2-plugin-extensions-adhkar-mizou1984_1.0.1_all.ipk` إلى مجلد `/tmp` باستخدام برنامج FTP / DCC ثم تنفيذ:
 
 ```bash
-opkg install --force-overwrite /tmp/enigma2-plugin-extensions-adhkar-mizou1984_1.0.0_all.ipk
+opkg install --force-overwrite /tmp/enigma2-plugin-extensions-adhkar-mizou1984_1.0.1_all.ipk
 ```
 
 ## استخدام أزرار الريموت داخل البلوجن
@@ -47,4 +47,4 @@ opkg install --force-overwrite /tmp/enigma2-plugin-extensions-adhkar-mizou1984_1
 
 ## بناء ملف IPK تلقائياً عبر GitHub Actions
 
-عند رفع هذا المستودع إلى GitHub وإنشاء وسم إصدار مثل `v1.0.0`، يقوم سير العمل `.github/workflows/build-ipk.yml` ببناء ملف `.ipk` وإرفاقه تلقائياً في صفحة **Releases**.
+عند رفع هذا المستودع إلى GitHub وإنشاء وسم إصدار مثل `v1.0.1`، يقوم سير العمل `.github/workflows/build-ipk.yml` ببناء ملف `.ipk` وإرفاقه تلقائياً في صفحة **Releases**.

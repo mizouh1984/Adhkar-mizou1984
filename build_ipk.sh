@@ -2,7 +2,7 @@
 set -euo pipefail
 
 PKG="enigma2-plugin-extensions-adhkar-mizou1984"
-VER="1.0.0"
+VER="1.0.1"
 if [ -f "version.json" ]; then
   VER="$(python3 -c 'import json; print(json.load(open("version.json"))["version"])')"
 fi
