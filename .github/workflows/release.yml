@@ -1,0 +1,54 @@
+name: Build IPK and Publish Release
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'usr/**'
+      - 'CONTROL/**'
+      - 'version.json'
+      - 'build_ipk.sh'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set execute permission on build script
+        run: chmod +x build_ipk.sh
+
+      - name: Build IPK package
+        run: ./build_ipk.sh
+
+      - name: Extract version
+        id: get_version
+        run: |
+          if [ -f "CONTROL/control" ]; then
+            VER=$(grep -i '^Version:' CONTROL/control | awk '{print $2}' | tr -d '\r')
+          elif [ -f "version.json" ]; then
+            VER=$(python3 -c "import json; print(json.load(open('version.json')).get('version', '1.0.0'))")
+          else
+            VER="1.0.0"
+          fi
+          echo "version=$VER" >> $GITHUB_OUTPUT
+          echo "Detected version: $VER"
+
+      - name: Create Release and Upload IPK
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.get_version.outputs.version }}
+          name: Adhkar-mizou1984 v${{ steps.get_version.outputs.version }}
+          generate_release_notes: true
+          files: |
+            *.ipk
+            releases/*.ipk
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
