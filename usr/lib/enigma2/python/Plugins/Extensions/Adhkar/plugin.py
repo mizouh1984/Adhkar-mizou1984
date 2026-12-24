@@ -487,9 +487,10 @@ class AdhkarOverlay(Screen):
         self.skin = build_dynamic_overlay_skin()
         Screen.__init__(self, session)
         self.category = category
-        self.data = load_adhkar_data()
-        self.items = items if items else (self.data.get(category) or self.data.get("morning") or [])
-        self.index = 0
+        self.adhkar_data = load_adhkar_data()
+        # IMPORTANT: NEVER assign self.items (shadows dict.items() used by Screen.deleteGUIScreen!)
+        self.dhikr_list = list(items) if items else list(self.adhkar_data.get(category) or self.adhkar_data.get("morning") or [])
+        self.dhikr_index = 0
         self.auto_close = auto_close
         self.shown_count = 0
         self.max_cycle = int(config.plugins.adhkar.cycle_count.value)
@@ -523,7 +524,7 @@ class AdhkarOverlay(Screen):
 
         self.onLayoutFinish.append(self._render_current)
         self.onClose.append(self._cleanup_on_close)
-        if self.auto_close and self.items:
+        if self.auto_close and self.dhikr_list:
             duration_ms = int(config.plugins.adhkar.display_duration.value) * 1000
             try:
                 self.cycle_timer.start(duration_ms, False)
@@ -564,7 +565,7 @@ class AdhkarOverlay(Screen):
         if self._is_closed:
             return
         try:
-            if not self.items:
+            if not self.dhikr_list:
                 self["dhikr_title"].setText(shape_ar(PLUGIN_NAME))
                 self["dhikr_body"].setText(shape_ar("لا توجد أذكار مفعلة في هذا القسم."))
                 self["dhikr_meta"].setText("")
@@ -572,7 +573,7 @@ class AdhkarOverlay(Screen):
                 self["menu_hint"].setText(shape_ar("MENU: الإعدادات"))
                 return
 
-            item = self.items[self.index % len(self.items)]
+            item = self.dhikr_list[self.dhikr_index % len(self.dhikr_list)]
             title_line = self._category_label() + " · " + item.get("title", "")
             self["dhikr_title"].setText(shape_ar(title_line, is_dhikr=True))
             self["dhikr_body"].setText(shape_ar(item.get("text", ""), is_dhikr=True))
@@ -597,23 +598,23 @@ class AdhkarOverlay(Screen):
             _log_error("AdhkarOverlay._render_current", exc)
 
     def _on_timer_tick(self):
-        if self._is_closed or not self.items:
+        if self._is_closed or not self.dhikr_list:
             return
         self.shown_count += 1
         if self.auto_close and self.shown_count >= self.max_cycle:
             self.close_overlay()
             return
-        self.index = (self.index + 1) % len(self.items)
+        self.dhikr_index = (self.dhikr_index + 1) % len(self.dhikr_list)
         self._render_current()
 
     def next_dhikr(self):
-        if not self._is_closed and self.items:
-            self.index = (self.index + 1) % len(self.items)
+        if not self._is_closed and self.dhikr_list:
+            self.dhikr_index = (self.dhikr_index + 1) % len(self.dhikr_list)
             self._render_current()
 
     def prev_dhikr(self):
-        if not self._is_closed and self.items:
-            self.index = (self.index - 1) % len(self.items)
+        if not self._is_closed and self.dhikr_list:
+            self.dhikr_index = (self.dhikr_index - 1) % len(self.dhikr_list)
             self._render_current()
 
     def switch_category(self):
@@ -622,8 +623,8 @@ class AdhkarOverlay(Screen):
         order = ["morning", "evening", "periodic"]
         next_idx = (order.index(self.category) + 1) % len(order) if self.category in order else 0
         self.category = order[next_idx]
-        self.items = self.data.get(self.category) or []
-        self.index = 0
+        self.dhikr_list = list(self.adhkar_data.get(self.category) or [])
+        self.dhikr_index = 0
         self._render_current()
 
     def open_settings(self):
@@ -760,6 +761,7 @@ class AdhkarSetup(ConfigListScreen, Screen):
         self.setup_title = PLUGIN_NAME
         self.cfg = config.plugins.adhkar
         self._active_updater = None
+        self._is_closed = False
 
         dw, dh = _get_desktop_size()
         res_tag = "WQHD" if dw >= 2400 else ("FHD" if dw >= 1800 else "HD")
@@ -796,7 +798,6 @@ class AdhkarSetup(ConfigListScreen, Screen):
         ]
 
         self.onChangedEntry = []
-        self.onSelectionChanged = []
         ConfigListScreen.__init__(self, self.list, session=session)
 
         self["header_title"] = Label(shape_ar(PLUGIN_NAME + " — الإعدادات"))
