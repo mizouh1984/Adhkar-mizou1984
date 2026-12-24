@@ -1,60 +1,41 @@
 <?xml version="1.0" encoding="utf-8"?>
 <skin>
-    <!-- Native WQHD (2560x1440) Glass Gold Skin for Adhkar-mizou1984 -->
+    <!-- Native WQHD (2560x1440) Glass Gold Skin for Adhkar-mizou1984 v1.0.7 -->
     <!-- Theme: زمردي ذهبي (emerald-gold) -->
 
     <!-- Main WQHD Floating Adhkar Overlay -->
     <screen name="AdhkarOverlay" position="400,986" size="1760,380" flags="wfNoBorder" backgroundColor="#ff000000">
-        <ePixmap pixmap="/usr/lib/enigma2/python/Plugins/Extensions/Adhkar/images/overlay_emerald-gold.png" position="0,0" size="1760,380" scale="1" alphatest="blend" />
+        <ePixmap pixmap="/usr/lib/enigma2/python/Plugins/Extensions/Adhkar/images/overlay_emerald-gold.png" position="0,0" size="1760,380" scale="1" alphatest="blend" zPosition="-2" />
+        <eLabel position="328,326" size="8,24" backgroundColor="#002ea06a" zPosition="1" />
+        <widget name="dhikr_img" position="0,0" size="1760,380" scale="1" alphatest="blend" zPosition="3" />
 
-        <widget name="dhikr_clock" position="52,20" size="265,66" font="Regular;28" foregroundColor="#00b4c9c0" halign="left" valign="center" transparent="1" />
-        <widget name="dhikr_title" position="335,16" size="1373,66" font="AdhkarFontBold;44" foregroundColor="#00e3c47d" halign="right" valign="center" transparent="1" />
+        <widget name="dhikr_clock" position="52,20" size="265,66" font="Regular;28" foregroundColor="#00b4c9c0" halign="left" valign="center" transparent="1" zPosition="4" />
+        <widget name="dhikr_title" position="335,16" size="1373,66" font="AdhkarFontBold;44" foregroundColor="#00e3c47d" halign="right" valign="center" transparent="1" zPosition="4" />
 
-        <widget name="dhikr_body" position="52,110" size="1656,196" font="AdhkarFont;50" foregroundColor="#00f6f2e8" halign="center" valign="center" transparent="1" />
+        <widget name="dhikr_body" position="52,110" size="1656,196" font="AdhkarFont;50" foregroundColor="#00f6f2e8" halign="center" valign="center" transparent="1" zPosition="4" />
 
-        <widget name="menu_badge" position="52,312" size="110,52" font="Regular;26" foregroundColor="#00e3c47d" halign="left" valign="center" transparent="1" />
-        <widget name="menu_hint_ar" position="156,312" size="160,52" font="AdhkarFont;26" foregroundColor="#00e3c47d" halign="left" valign="center" transparent="1" />
-        <eLabel position="328,326" size="8,24" backgroundColor="#002ea06a" />
-        <widget name="update_hint_ar" position="348,312" size="160,52" font="AdhkarFont;26" foregroundColor="#00b4c9c0" halign="left" valign="center" transparent="1" />
+        <widget name="menu_badge" position="52,312" size="110,52" font="Regular;26" foregroundColor="#00e3c47d" halign="left" valign="center" transparent="1" zPosition="4" />
+        <widget name="menu_hint_ar" position="156,312" size="160,52" font="AdhkarFont;26" foregroundColor="#00e3c47d" halign="left" valign="center" transparent="1" zPosition="4" />
+        <widget name="update_hint_ar" position="348,312" size="160,52" font="AdhkarFont;26" foregroundColor="#00b4c9c0" halign="left" valign="center" transparent="1" zPosition="4" />
 
-        <widget name="dhikr_meta" position="732,312" size="976,52" font="AdhkarFont;28" foregroundColor="#00b4c9c0" halign="right" valign="center" transparent="1" />
+        <widget name="dhikr_meta" position="732,312" size="976,52" font="AdhkarFont;28" foregroundColor="#00b4c9c0" halign="right" valign="center" transparent="1" zPosition="4" />
     </screen>
 
-    <!-- Native WQHD Luxury Settings Screen (Opened via MENU key) -->
+    <!-- Native WQHD Luxury Settings Screen (Opened via MENU key; header/footer baked crisp in setup_emerald-gold.png) -->
     <screen name="AdhkarSetup" position="center,center" size="1820,1100" title="Adhkar-mizou1984" flags="wfNoBorder" backgroundColor="#ff000000">
-        <ePixmap pixmap="/usr/lib/enigma2/python/Plugins/Extensions/Adhkar/images/setup_emerald-gold.png" position="0,0" size="1820,1100" scale="1" alphatest="blend" />
-
-        <widget name="header_version" position="64,34" size="380,52" font="Regular;28" foregroundColor="#00b4c9c0" halign="left" valign="center" transparent="1" />
-        <widget name="header_title" position="460,22" size="1296,76" font="AdhkarFontBold;44" foregroundColor="#00e3c47d" halign="right" valign="center" transparent="1" />
-
-        <widget name="config" position="64,146" size="1692,764" scrollbarMode="showOnDemand" backgroundColor="#000c1f1a" foregroundColor="#00f6f2e8" />
-
-        <widget name="status_bar" position="64,926" size="1692,48" font="AdhkarFont;26" foregroundColor="#00b4c9c0" halign="center" valign="center" transparent="1" />
-
-        <eLabel position="148,1018" size="14,38" backgroundColor="#00d9534f" />
-        <widget name="key_red" position="176,1008" size="300,56" font="AdhkarFont;30" foregroundColor="#00f6f2e8" halign="right" valign="center" transparent="1" />
-
-        <eLabel position="540,1018" size="14,38" backgroundColor="#002ea06a" />
-        <widget name="key_green" position="568,1008" size="300,56" font="AdhkarFont;30" foregroundColor="#00f6f2e8" halign="right" valign="center" transparent="1" />
-
-        <eLabel position="932,1018" size="14,38" backgroundColor="#00e0b248" />
-        <widget name="key_yellow" position="960,1008" size="340,56" font="AdhkarFont;30" foregroundColor="#00f6f2e8" halign="right" valign="center" transparent="1" />
-
-        <eLabel position="1364,1018" size="14,38" backgroundColor="#004a90d9" />
-        <widget name="key_blue" position="1392,1008" size="340,56" font="AdhkarFont;30" foregroundColor="#00f6f2e8" halign="right" valign="center" transparent="1" />
+        <ePixmap pixmap="/usr/lib/enigma2/python/Plugins/Extensions/Adhkar/images/setup_emerald-gold.png" position="0,0" size="1820,1100" scale="1" alphatest="blend" zPosition="-2" />
+        <widget name="config" position="64,142" size="1692,772" scrollbarMode="showOnDemand" backgroundColor="#000e201b" foregroundColor="#00f7f3e8" backgroundColorSelected="#001d4236" foregroundColorSelected="#00e3c47d" zPosition="2" />
     </screen>
 
-    <!-- Native WQHD Adhkar Browser Screen -->
+    <!-- Native WQHD Adhkar Browser Screen (footer hint baked crisp in browser_emerald-gold.png) -->
     <screen name="AdhkarBrowserScreen" position="center,center" size="1820,1020" title="Adhkar-mizou1984" flags="wfNoBorder" backgroundColor="#ff000000">
-        <ePixmap pixmap="/usr/lib/enigma2/python/Plugins/Extensions/Adhkar/images/browser_emerald-gold.png" position="0,0" size="1820,1020" scale="1" alphatest="blend" />
+        <ePixmap pixmap="/usr/lib/enigma2/python/Plugins/Extensions/Adhkar/images/browser_emerald-gold.png" position="0,0" size="1820,1020" scale="1" alphatest="blend" zPosition="-2" />
 
-        <widget name="counter" position="64,30" size="340,50" font="Regular;32" foregroundColor="#00b4c9c0" halign="left" valign="center" transparent="1" />
-        <widget name="cat_title" position="420,20" size="1336,72" font="AdhkarFontBold;44" foregroundColor="#00e3c47d" halign="right" valign="center" transparent="1" />
+        <widget name="counter" position="64,30" size="340,50" font="Regular;32" foregroundColor="#00b4c9c0" halign="left" valign="center" transparent="1" zPosition="4" />
+        <widget name="cat_title" position="420,20" size="1336,72" font="AdhkarFontBold;44" foregroundColor="#00e3c47d" halign="right" valign="center" transparent="1" zPosition="4" />
 
-        <widget name="dhikr_title" position="96,158" size="1628,84" font="AdhkarFontBold;48" foregroundColor="#00c8a25a" halign="center" valign="center" transparent="1" />
-        <widget name="dhikr_text" position="104,264" size="1612,520" font="AdhkarFont;54" foregroundColor="#00f6f2e8" halign="center" valign="center" transparent="1" />
-        <widget name="dhikr_ref" position="96,808" size="1628,64" font="AdhkarFont;32" foregroundColor="#00b4c9c0" halign="center" valign="center" transparent="1" />
-
-        <widget name="nav_hint" position="64,926" size="1692,62" font="AdhkarFont;30" foregroundColor="#00e3c47d" halign="center" valign="center" transparent="1" />
+        <widget name="dhikr_title" position="96,158" size="1628,84" font="AdhkarFontBold;48" foregroundColor="#00c8a25a" halign="center" valign="center" transparent="1" zPosition="4" />
+        <widget name="dhikr_text" position="104,264" size="1612,520" font="AdhkarFont;54" foregroundColor="#00f6f2e8" halign="center" valign="center" transparent="1" zPosition="4" />
+        <widget name="dhikr_ref" position="96,808" size="1628,64" font="AdhkarFont;32" foregroundColor="#00b4c9c0" halign="center" valign="center" transparent="1" zPosition="4" />
     </screen>
 </skin>

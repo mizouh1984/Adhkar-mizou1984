@@ -1,10 +1,12 @@
 # -*- coding: utf-8 -*-
 from __future__ import absolute_import, print_function
 
+import io
 import json
 import os
 import ssl
 import threading
+import time
 
 try:
     from urllib.request import Request, urlopen
@@ -17,6 +19,8 @@ from Screens.Standby import TryQuitMainloop
 
 from . import PLUGIN_VERSION, get_update_feed_url
 
+PLUGIN_PACKAGE = "enigma2-plugin-extensions-adhkar-mizou1984"
+PLUGIN_DIR = os.path.dirname(os.path.abspath(__file__))
 TMP_IPK_PATH = "/tmp/enigma2-plugin-extensions-adhkar-mizou1984-update.ipk"
 
 
@@ -30,8 +34,59 @@ def parse_version_tuple(version_str):
     return tuple(parts[:3])
 
 
+def _get_opkg_installed_version():
+    status_path = "/var/lib/opkg/status"
+    if not os.path.exists(status_path):
+        return ""
+    try:
+        with io.open(status_path, "r", encoding="utf-8", errors="ignore") as handle:
+            in_pkg = False
+            for line in handle:
+                stripped = line.strip()
+                if not stripped:
+                    in_pkg = False
+                    continue
+                if stripped == "Package: " + PLUGIN_PACKAGE:
+                    in_pkg = True
+                elif in_pkg and stripped.startswith("Version:"):
+                    return stripped.split(":", 1)[1].strip()
+    except Exception:
+        pass
+    return ""
+
+
+def _get_data_json_version():
+    data_path = os.path.join(PLUGIN_DIR, "adhkar_data.json")
+    if not os.path.exists(data_path):
+        return ""
+    try:
+        with io.open(data_path, "r", encoding="utf-8") as handle:
+            payload = json.load(handle)
+        if isinstance(payload, dict):
+            return str(payload.get("version", "")).strip()
+    except Exception:
+        pass
+    return ""
+
+
+def _get_installed_version():
+    best_ver = str(PLUGIN_VERSION or "0.0.0").strip()
+    best_tuple = parse_version_tuple(best_ver)
+    for candidate in (_get_opkg_installed_version(), _get_data_json_version()):
+        if not candidate:
+            continue
+        cand_tuple = parse_version_tuple(candidate)
+        if cand_tuple > best_tuple:
+            best_ver = candidate
+            best_tuple = cand_tuple
+    return best_ver
+
+
 def _safe_fetch_bytes(url, timeout=12):
-    headers = {"User-Agent": "Enigma2-Adhkar-Updater/" + PLUGIN_VERSION}
+    headers = {
+        "User-Agent": "Enigma2-Adhkar-Updater/" + _get_installed_version(),
+        "Cache-Control": "no-cache",
+    }
     req = Request(url, headers=headers)
     try:
         ctx = ssl.create_default_context()
@@ -106,15 +161,19 @@ class AdhkarAutoUpdater(object):
 
     def _worker_check(self):
         try:
-            raw = _safe_fetch_bytes(self.update_url, timeout=10)
+            sep = "&" if "?" in self.update_url else "?"
+            feed_url = self.update_url + sep + "t=" + str(int(time.time() // 60))
+            raw = _safe_fetch_bytes(feed_url, timeout=10)
             payload = json.loads(raw.decode("utf-8"))
-            remote_ver = str(payload.get("version", "0.0.0"))
+            remote_ver = str(payload.get("version", "0.0.0")).strip()
+            local_ver = _get_installed_version()
             ipk_url = str(payload.get("ipk_url", "")).strip()
             changelog = payload.get("changelog_ar", "")
-            has_update = parse_version_tuple(remote_ver) > parse_version_tuple(PLUGIN_VERSION)
+            has_update = parse_version_tuple(remote_ver) > parse_version_tuple(local_ver)
             self._result = {
                 "ok": True,
                 "remote_version": remote_ver,
+                "local_version": local_ver,
                 "ipk_url": ipk_url,
                 "changelog": changelog,
                 "has_update": has_update,
@@ -133,9 +192,10 @@ class AdhkarAutoUpdater(object):
                 self.session.open(MessageBox, msg, MessageBox.TYPE_WARNING, timeout=8)
             return
 
+        local_ver = res.get("local_version") or _get_installed_version()
         if not res.get("has_update"):
             if not self.silent:
-                msg = "أنت تستخدم أحدث إصدار من البلوجن: v" + PLUGIN_VERSION
+                msg = "أنت تستخدم أحدث إصدار من البلوجن: v" + local_ver
                 self.session.open(MessageBox, msg, MessageBox.TYPE_INFO, timeout=6)
             return
 
@@ -144,7 +204,7 @@ class AdhkarAutoUpdater(object):
         self._pending_ipk_url = res.get("ipk_url", "")
         prompt = (
             "يتوفر تحديث جديد للبلوجن (v" + remote_ver + ")\n"
-            "الإصدار الحالي: v" + PLUGIN_VERSION + "\n\n"
+            "الإصدار الحالي: v" + local_ver + "\n\n"
             + (changelog + "\n\n" if changelog else "")
             + "هل ترغب في تحميل التحديث وتثبيته الآن تلقائياً؟"
         )
