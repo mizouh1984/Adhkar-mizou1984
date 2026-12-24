@@ -17,8 +17,8 @@
 
 ## التثبيت على الرسيفر
 
-ارفع ملف `enigma2-plugin-extensions-adhkar-mizou1984_1.0.6_all.ipk` إلى مجلد `/tmp` ثم نفّذ:
+ارفع ملف `enigma2-plugin-extensions-adhkar-mizou1984_1.0.7_all.ipk` إلى مجلد `/tmp` ثم نفّذ:
 
 ```bash
-opkg install --force-overwrite /tmp/enigma2-plugin-extensions-adhkar-mizou1984_1.0.6_all.ipk
+opkg install --force-overwrite /tmp/enigma2-plugin-extensions-adhkar-mizou1984_1.0.7_all.ipk
 ```

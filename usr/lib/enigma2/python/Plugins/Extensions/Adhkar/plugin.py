@@ -13,8 +13,8 @@ from Plugins.Plugin import PluginDescriptor
 from Components.ActionMap import ActionMap
 from Components.ConfigList import ConfigListScreen
 from Components.Label import Label
+from Components.Pixmap import Pixmap
 from Components.config import (
-    ConfigEnableDisable,
     ConfigInteger,
     ConfigSelection,
     ConfigSubsection,
@@ -24,6 +24,11 @@ from Components.config import (
 )
 from Screens.MessageBox import MessageBox
 from Screens.Screen import Screen
+
+try:
+    from Tools.LoadPixmap import LoadPixmap as _LoadPixmap
+except Exception:
+    _LoadPixmap = None
 
 from . import PLUGIN_NAME, PLUGIN_VERSION
 from .adhkar_data import load_adhkar_data
@@ -73,37 +78,66 @@ PLUGIN_DIR = os.path.dirname(os.path.abspath(__file__))
 THEME_PALETTES = {
     "emerald-gold": {
         "bg": "#0c1f1a",
-        "border": "#c8a25a",
-        "title": "#e3c47d",
-        "body": "#f6f2e8",
-        "meta": "#b4c9c0",
+        "cfg_bg": "#0e201b",
+        "sel_bg": "#1d4236",
+        "fg": "#f7f3e8",
+        "fg_sel": "#ebd08b",
+        "border": "#d6b264",
+        "title": "#ebd08b",
+        "body": "#f7f3e8",
+        "meta": "#c0d4cb",
         "divider": "#2c5448",
     },
     "night-sapphire": {
         "bg": "#0d1726",
-        "border": "#7da5d9",
-        "title": "#9cc0ef",
-        "body": "#f1f5fb",
-        "meta": "#9cb0c9",
+        "cfg_bg": "#0c1828",
+        "sel_bg": "#1a3457",
+        "fg": "#f3f6fc",
+        "fg_sel": "#a8ccf4",
+        "border": "#84aee4",
+        "title": "#a8ccf4",
+        "body": "#f3f6fc",
+        "meta": "#adc2da",
         "divider": "#233a59",
     },
     "obsidian-minimal": {
         "bg": "#0b0e11",
-        "border": "#59636e",
-        "title": "#e8c982",
-        "body": "#f5f7f9",
-        "meta": "#a4aeb8",
+        "cfg_bg": "#0e1217",
+        "sel_bg": "#222a34",
+        "fg": "#f6f8fa",
+        "fg_sel": "#edd088",
+        "border": "#d4b26a",
+        "title": "#edd088",
+        "body": "#f6f8fa",
+        "meta": "#bcc6d0",
         "divider": "#262d35",
     },
     "warm-parchment": {
         "bg": "#f3ebd8",
+        "cfg_bg": "#f0e8d4",
+        "sel_bg": "#dfd0af",
+        "fg": "#1d160e",
+        "fg_sel": "#5c3f14",
         "border": "#8d6b32",
-        "title": "#6b4d1d",
-        "body": "#1f1911",
-        "meta": "#5e503d",
-        "divider": "#d5c7a8",
+        "title": "#5c3f14",
+        "body": "#1d160e",
+        "meta": "#554632",
+        "divider": "#a88a56",
     },
 }
+
+BOOL_CHOICES = [
+    ("on", "مفعّل"),
+    ("off", "متوقف"),
+]
+
+
+def _is_enabled(cfg_item):
+    try:
+        v = cfg_item.value
+        return v is True or str(v).lower() in ("on", "true", "1", "yes")
+    except Exception:
+        return True
 
 POSITION_CHOICES = [
     ("top-right", "أعلى اليمين"),
@@ -240,15 +274,27 @@ def _skin_image_path(kind):
     return fallback if os.path.exists(fallback) else ""
 
 
-# Persistent Enigma2 configuration (WQHD 2560x1440 baseline, rock-solid ConfigInteger/Selection only — zero ConfigClock/ConfigText crashes)
+def _dhikr_img_path(item_id):
+    if not item_id:
+        return ""
+    safe_id = "".join([c for c in str(item_id) if c.isalnum() or c in ("-", "_")])
+    if not safe_id:
+        return ""
+    is_light = config.plugins.adhkar.theme.value == "warm-parchment"
+    prefix = "dhikr_l_" if is_light else "dhikr_"
+    p = os.path.join(PLUGIN_DIR, "adhkar_img", "{0}{1}.png".format(prefix, safe_id))
+    return p if os.path.exists(p) else ""
+
+
+# Persistent Enigma2 configuration (WQHD 2560x1440 baseline, ConfigSelection on/off instead of blank ConfigEnableDisable!)
 config.plugins.adhkar = ConfigSubsection()
-config.plugins.adhkar.enable_morning = ConfigEnableDisable(default=True)
+config.plugins.adhkar.enable_morning = ConfigSelection(default="on", choices=BOOL_CHOICES)
 config.plugins.adhkar.morning_hour = ConfigInteger(default=6, limits=(0, 23))
 config.plugins.adhkar.morning_minute = ConfigInteger(default=30, limits=(0, 59))
-config.plugins.adhkar.enable_evening = ConfigEnableDisable(default=True)
+config.plugins.adhkar.enable_evening = ConfigSelection(default="on", choices=BOOL_CHOICES)
 config.plugins.adhkar.evening_hour = ConfigInteger(default=17, limits=(0, 23))
 config.plugins.adhkar.evening_minute = ConfigInteger(default=45, limits=(0, 59))
-config.plugins.adhkar.enable_periodic = ConfigEnableDisable(default=True)
+config.plugins.adhkar.enable_periodic = ConfigSelection(default="on", choices=BOOL_CHOICES)
 config.plugins.adhkar.periodic_interval = ConfigInteger(default=30, limits=(5, 240))
 config.plugins.adhkar.display_duration = ConfigInteger(default=18, limits=(5, 120))
 config.plugins.adhkar.cycle_count = ConfigInteger(default=3, limits=(1, 15))
@@ -263,13 +309,13 @@ config.plugins.adhkar.meta_font_size = ConfigInteger(default=28, limits=(18, 48)
 config.plugins.adhkar.opacity = ConfigInteger(default=88, limits=(45, 98))
 config.plugins.adhkar.theme = ConfigSelection(default="emerald-gold", choices=THEME_CHOICES)
 config.plugins.adhkar.text_align = ConfigSelection(default="center", choices=ALIGN_CHOICES)
-config.plugins.adhkar.show_tashkeel = ConfigEnableDisable(default=True)
+config.plugins.adhkar.show_tashkeel = ConfigSelection(default="on", choices=BOOL_CHOICES)
 config.plugins.adhkar.arabic_mode = ConfigSelection(default="native", choices=ARABIC_MODE_CHOICES)
-config.plugins.adhkar.show_clock = ConfigEnableDisable(default=True)
-config.plugins.adhkar.show_menu_hint = ConfigEnableDisable(default=True)
-config.plugins.adhkar.show_repeat = ConfigEnableDisable(default=True)
-config.plugins.adhkar.show_source = ConfigEnableDisable(default=True)
-config.plugins.adhkar.auto_update_check = ConfigEnableDisable(default=True)
+config.plugins.adhkar.show_clock = ConfigSelection(default="on", choices=BOOL_CHOICES)
+config.plugins.adhkar.show_menu_hint = ConfigSelection(default="on", choices=BOOL_CHOICES)
+config.plugins.adhkar.show_repeat = ConfigSelection(default="on", choices=BOOL_CHOICES)
+config.plugins.adhkar.show_source = ConfigSelection(default="on", choices=BOOL_CHOICES)
+config.plugins.adhkar.auto_update_check = ConfigSelection(default="on", choices=BOOL_CHOICES)
 
 
 def shape_ar(text, is_dhikr=False):
@@ -283,7 +329,7 @@ def shape_ar(text, is_dhikr=False):
     except Exception:
         return ""
 
-    if is_dhikr and not config.plugins.adhkar.show_tashkeel.value:
+    if is_dhikr and not _is_enabled(config.plugins.adhkar.show_tashkeel):
         try:
             value = _HARAKAT_RE.sub("", value)
         except Exception:
@@ -362,7 +408,10 @@ def _theme_colors():
     alpha = int(round(((100 - max(0, min(100, opacity))) / 100.0) * 255))
     return {
         "bg": "#{0:02x}{1}".format(alpha, theme["bg"].lstrip("#")),
-        "setup_bg": "#00" + theme["bg"].lstrip("#"),
+        "setup_bg": "#00" + theme["cfg_bg"].lstrip("#"),
+        "sel_bg": "#00" + theme["sel_bg"].lstrip("#"),
+        "fg": "#00" + theme["fg"].lstrip("#"),
+        "fg_sel": "#00" + theme["fg_sel"].lstrip("#"),
         "border": "#00" + theme["border"].lstrip("#"),
         "divider": "#00" + theme["divider"].lstrip("#"),
         "title": "#00" + theme["title"].lstrip("#"),
@@ -384,15 +433,15 @@ def build_dynamic_overlay_skin():
     b_size = max(20, _scaled(int(config.plugins.adhkar.body_font_size.value), dw))
     m_size = max(14, _scaled(int(config.plugins.adhkar.meta_font_size.value), dw))
     hint_size = max(14, m_size - 2)
-    t_h = max(44, int(round(h * 0.21)))
-    f_h = max(36, int(round(h * 0.165)))
-    top_pad = max(10, int(round(h * 0.03)))
+    t_h = max(44, int(round(h * 0.19)))
+    f_h = max(36, int(round(h * 0.145)))
+    top_pad = max(10, int(round(h * 0.036)))
     body_y = top_pad + t_h + max(4, int(round(h * 0.02)))
     footer_y = h - f_h - max(8, int(round(h * 0.025)))
     body_h = max(84, footer_y - body_y - max(6, int(round(h * 0.025))))
     align = config.plugins.adhkar.text_align.value
 
-    clock_w = max(80, int(iw * 0.16))
+    clock_w = max(80, int(iw * 0.12))
     title_x = pad + clock_w + _scaled(16, dw)
     title_w = max(180, iw - clock_w - _scaled(16, dw))
 
@@ -408,19 +457,19 @@ def build_dynamic_overlay_skin():
 
     if card_png:
         screen_bg = "#ff000000"
-        bg_markup = '<ePixmap pixmap="{png}" position="0,0" size="{w},{h}" scale="1" alphatest="blend" />'.format(
+        bg_markup = '<ePixmap pixmap="{png}" position="0,0" size="{w},{h}" scale="1" alphatest="blend" zPosition="-2" />'.format(
             png=card_png, w=w, h=h
         )
     else:
         bt = max(2, _scaled(3, dw))
         screen_bg = c["bg"]
         bg_markup = (
-            '<eLabel position="0,0" size="{w},{bt}" backgroundColor="{bd}" />'
-            '<eLabel position="0,{hb}" size="{w},{bt}" backgroundColor="{bd}" />'
-            '<eLabel position="0,0" size="{bt},{h}" backgroundColor="{bd}" />'
-            '<eLabel position="{wr},0" size="{bt},{h}" backgroundColor="{bd}" />'
-            '<eLabel position="{pad},{d1}" size="{iw},2" backgroundColor="{dv}" />'
-            '<eLabel position="{pad},{d2}" size="{iw},2" backgroundColor="{dv}" />'
+            '<eLabel position="0,0" size="{w},{bt}" backgroundColor="{bd}" zPosition="-2" />'
+            '<eLabel position="0,{hb}" size="{w},{bt}" backgroundColor="{bd}" zPosition="-2" />'
+            '<eLabel position="0,0" size="{bt},{h}" backgroundColor="{bd}" zPosition="-2" />'
+            '<eLabel position="{wr},0" size="{bt},{h}" backgroundColor="{bd}" zPosition="-2" />'
+            '<eLabel position="{pad},{d1}" size="{iw},2" backgroundColor="{dv}" zPosition="-2" />'
+            '<eLabel position="{pad},{d2}" size="{iw},2" backgroundColor="{dv}" zPosition="-2" />'
         ).format(
             w=w, h=h, bt=bt, hb=max(0, h - bt), wr=max(0, w - bt),
             bd=c["border"], dv=c["divider"], pad=pad, iw=iw,
@@ -430,16 +479,18 @@ def build_dynamic_overlay_skin():
     return """
     <screen name="AdhkarOverlay" position="{x},{y}" size="{w},{h}" flags="wfNoBorder" backgroundColor="{sbg}">
         {bg_markup}
-        <widget name="dhikr_clock" position="{pad},{top_pad}" size="{clock_w},{t_h}" font="Regular;{m_size}" foregroundColor="{meta_c}" halign="left" valign="center" transparent="1" />
-        <widget name="dhikr_title" position="{title_x},{title_y}" size="{title_w},{t_h}" font="{f_bold};{t_size}" foregroundColor="{title_c}" halign="right" valign="center" transparent="1" />
+        <eLabel position="{green_x},{green_y}" size="{green_w},{green_h}" backgroundColor="#002ea06a" zPosition="1" />
+        <widget name="dhikr_img" position="0,0" size="{w},{h}" scale="1" alphatest="blend" zPosition="3" />
 
-        <widget name="dhikr_body" position="{pad},{body_y}" size="{iw},{body_h}" font="{f_main};{b_size}" foregroundColor="{body_c}" halign="{align}" valign="center" transparent="1" />
+        <widget name="dhikr_clock" position="{pad},{top_pad}" size="{clock_w},{t_h}" font="Regular;{m_size}" foregroundColor="{meta_c}" halign="left" valign="center" transparent="1" zPosition="4" />
+        <widget name="dhikr_title" position="{title_x},{title_y}" size="{title_w},{t_h}" font="{f_bold};{t_size}" foregroundColor="{title_c}" halign="right" valign="center" transparent="1" zPosition="4" />
 
-        <widget name="menu_badge" position="{pad},{footer_y}" size="{badge_w},{f_h}" font="Regular;{hint_size}" foregroundColor="{title_c}" halign="left" valign="center" transparent="1" />
-        <widget name="menu_hint_ar" position="{hint_ar_x},{footer_y}" size="{hint_ar_w},{f_h}" font="{f_main};{hint_size}" foregroundColor="{title_c}" halign="left" valign="center" transparent="1" />
-        <eLabel position="{green_x},{green_y}" size="{green_w},{green_h}" backgroundColor="#002ea06a" />
-        <widget name="update_hint_ar" position="{upd_x},{footer_y}" size="{upd_w},{f_h}" font="{f_main};{hint_size}" foregroundColor="{meta_c}" halign="left" valign="center" transparent="1" />
-        <widget name="dhikr_meta" position="{meta_x},{footer_y}" size="{meta_w},{f_h}" font="{f_main};{m_size}" foregroundColor="{meta_c}" halign="right" valign="center" transparent="1" />
+        <widget name="dhikr_body" position="{pad},{body_y}" size="{iw},{body_h}" font="{f_main};{b_size}" foregroundColor="{body_c}" halign="{align}" valign="center" transparent="1" zPosition="4" />
+
+        <widget name="menu_badge" position="{pad},{footer_y}" size="{badge_w},{f_h}" font="Regular;{hint_size}" foregroundColor="{title_c}" halign="left" valign="center" transparent="1" zPosition="4" />
+        <widget name="menu_hint_ar" position="{hint_ar_x},{footer_y}" size="{hint_ar_w},{f_h}" font="{f_main};{hint_size}" foregroundColor="{title_c}" halign="left" valign="center" transparent="1" zPosition="4" />
+        <widget name="update_hint_ar" position="{upd_x},{footer_y}" size="{upd_w},{f_h}" font="{f_main};{hint_size}" foregroundColor="{meta_c}" halign="left" valign="center" transparent="1" zPosition="4" />
+        <widget name="dhikr_meta" position="{meta_x},{footer_y}" size="{meta_w},{f_h}" font="{f_main};{m_size}" foregroundColor="{meta_c}" halign="right" valign="center" transparent="1" zPosition="4" />
     </screen>
     """.format(
         x=x, y=y, w=w, h=h, sbg=screen_bg, bg_markup=bg_markup,
@@ -463,59 +514,63 @@ def build_dynamic_setup_skin():
     sw = min(_scaled(1820, dw), max(640, desktop_limit(dw)))
     sh = min(_scaled(1100, dw), max(480, desktop_limit(dh)))
     px = _scaled(64, dw)
-    hdr_h = int(round(sh * 0.109))
-    ftr_h = int(round(sh * 0.102))
-    cfg_y = hdr_h + _scaled(26, dw)
+    hdr_h = int(round(sh * 0.1127))
+    ftr_h = int(round(sh * 0.1036))
+    cfg_y = hdr_h + _scaled(18, dw)
+    status_band = _scaled(64, dw)
+    cfg_h = max(220, sh - cfg_y - ftr_h - status_band - _scaled(8, dw))
+    iw = max(400, sw - px * 2)
+
+    if card_png:
+        # setup_<theme>.png already contains razor-sharp HarfBuzz-shaped header, status hint, and 4-color legend!
+        # CRITICAL: zPosition="-2" keeps the glass frame strictly BEHIND the config list!
+        return """
+        <screen name="AdhkarSetup" position="center,center" size="{sw},{sh}" title="{title}" flags="wfNoBorder" backgroundColor="#ff000000">
+            <ePixmap pixmap="{png}" position="0,0" size="{sw},{sh}" scale="1" alphatest="blend" zPosition="-2" />
+            <widget name="config" position="{px},{cfg_y}" size="{iw},{cfg_h}" scrollbarMode="showOnDemand" backgroundColor="{cfg_bg}" foregroundColor="{fg}" backgroundColorSelected="{sel_bg}" foregroundColorSelected="{fg_sel}" zPosition="2" />
+        </screen>
+        """.format(
+            sw=sw, sh=sh, title=PLUGIN_NAME, png=card_png,
+            px=px, cfg_y=cfg_y, iw=iw, cfg_h=cfg_h,
+            cfg_bg=c["setup_bg"], sel_bg=c["sel_bg"], fg=c["fg"], fg_sel=c["fg_sel"],
+        )
+
+    # Pure XML fallback if PNG assets were ever deleted
     status_h = _scaled(46, dw)
-    cfg_h = max(220, sh - cfg_y - ftr_h - status_h - _scaled(26, dw))
-    status_y = cfg_y + cfg_h + _scaled(10, dw)
+    status_y = cfg_y + cfg_h + _scaled(8, dw)
     btn_y = sh - ftr_h + max(10, (ftr_h - _scaled(54, dw)) // 2)
     btn_h = _scaled(54, dw)
     bar_h = _scaled(34, dw)
     bar_w = max(8, _scaled(12, dw))
-    iw = max(400, sw - px * 2)
     col_w = iw // 4
     f_hdr = max(22, _scaled(40, dw))
     f_meta = max(16, _scaled(26, dw))
     f_btn = max(16, _scaled(28, dw))
 
-    if card_png:
-        screen_bg = "#ff000000"
-        bg_markup = '<ePixmap pixmap="{png}" position="0,0" size="{sw},{sh}" scale="1" alphatest="blend" />'.format(
-            png=card_png, sw=sw, sh=sh
-        )
-    else:
-        screen_bg = c["setup_bg"]
-        bg_markup = (
-            '<eLabel position="0,0" size="{sw},{hdr_h}" backgroundColor="{dv}" />'
-            '<eLabel position="{px},{fy}" size="{iw},2" backgroundColor="{dv}" />'
-        ).format(sw=sw, hdr_h=hdr_h, px=px, fy=sh - ftr_h, iw=iw, dv=c["divider"])
-
     return """
-    <screen name="AdhkarSetup" position="center,center" size="{sw},{sh}" title="{title}" flags="wfNoBorder" backgroundColor="{sbg}">
-        {bg_markup}
-        <widget name="header_version" position="{px},{vp}" size="{vw},{vh}" font="Regular;{f_meta}" foregroundColor="{meta_c}" halign="left" valign="center" transparent="1" />
-        <widget name="header_title" position="{htx},{hp}" size="{htw},{hh}" font="{f_bold};{f_hdr}" foregroundColor="{title_c}" halign="right" valign="center" transparent="1" />
+    <screen name="AdhkarSetup" position="center,center" size="{sw},{sh}" title="{title}" flags="wfNoBorder" backgroundColor="{cfg_bg}">
+        <eLabel position="0,0" size="{sw},{hdr_h}" backgroundColor="{dv}" zPosition="-2" />
+        <eLabel position="{px},{fy}" size="{iw},2" backgroundColor="{dv}" zPosition="-2" />
+        <widget name="header_version" position="{px},{vp}" size="{vw},{vh}" font="Regular;{f_meta}" foregroundColor="{meta_c}" halign="left" valign="center" transparent="1" zPosition="4" />
+        <widget name="header_title" position="{htx},{hp}" size="{htw},{hh}" font="{f_bold};{f_hdr}" foregroundColor="{title_c}" halign="right" valign="center" transparent="1" zPosition="4" />
 
-        <widget name="config" position="{px},{cfg_y}" size="{iw},{cfg_h}" scrollbarMode="showOnDemand" backgroundColor="{cfg_bg}" foregroundColor="{body_c}" />
+        <widget name="config" position="{px},{cfg_y}" size="{iw},{cfg_h}" scrollbarMode="showOnDemand" backgroundColor="{cfg_bg}" foregroundColor="{fg}" backgroundColorSelected="{sel_bg}" foregroundColorSelected="{fg_sel}" zPosition="2" />
 
-        <widget name="status_bar" position="{px},{status_y}" size="{iw},{status_h}" font="{f_main};{f_meta}" foregroundColor="{meta_c}" halign="center" valign="center" transparent="1" />
+        <widget name="status_bar" position="{px},{status_y}" size="{iw},{status_h}" font="{f_main};{f_meta}" foregroundColor="{meta_c}" halign="center" valign="center" transparent="1" zPosition="4" />
 
-        <widget name="key_red" position="{k0x},{btn_y}" size="{kw},{btn_h}" font="{f_main};{f_btn}" foregroundColor="{body_c}" halign="right" valign="center" transparent="1" />
-        <eLabel position="{b0x},{bbar_y}" size="{bar_w},{bar_h}" backgroundColor="#00d9534f" />
-
-        <widget name="key_green" position="{k1x},{btn_y}" size="{kw},{btn_h}" font="{f_main};{f_btn}" foregroundColor="{body_c}" halign="right" valign="center" transparent="1" />
-        <eLabel position="{b1x},{bbar_y}" size="{bar_w},{bar_h}" backgroundColor="#002ea06a" />
-
-        <widget name="key_yellow" position="{k2x},{btn_y}" size="{kw},{btn_h}" font="{f_main};{f_btn}" foregroundColor="{body_c}" halign="right" valign="center" transparent="1" />
-        <eLabel position="{b2x},{bbar_y}" size="{bar_w},{bar_h}" backgroundColor="#00e0b248" />
-
-        <widget name="key_blue" position="{k3x},{btn_y}" size="{kw},{btn_h}" font="{f_main};{f_btn}" foregroundColor="{body_c}" halign="right" valign="center" transparent="1" />
-        <eLabel position="{b3x},{bbar_y}" size="{bar_w},{bar_h}" backgroundColor="#004a90d9" />
+        <widget name="key_red" position="{k0x},{btn_y}" size="{kw},{btn_h}" font="{f_main};{f_btn}" foregroundColor="{fg}" halign="right" valign="center" transparent="1" zPosition="4" />
+        <eLabel position="{b0x},{bbar_y}" size="{bar_w},{bar_h}" backgroundColor="#00d9534f" zPosition="4" />
+        <widget name="key_green" position="{k1x},{btn_y}" size="{kw},{btn_h}" font="{f_main};{f_btn}" foregroundColor="{fg}" halign="right" valign="center" transparent="1" zPosition="4" />
+        <eLabel position="{b1x},{bbar_y}" size="{bar_w},{bar_h}" backgroundColor="#002ea06a" zPosition="4" />
+        <widget name="key_yellow" position="{k2x},{btn_y}" size="{kw},{btn_h}" font="{f_main};{f_btn}" foregroundColor="{fg}" halign="right" valign="center" transparent="1" zPosition="4" />
+        <eLabel position="{b2x},{bbar_y}" size="{bar_w},{bar_h}" backgroundColor="#00e0b248" zPosition="4" />
+        <widget name="key_blue" position="{k3x},{btn_y}" size="{kw},{btn_h}" font="{f_main};{f_btn}" foregroundColor="{fg}" halign="right" valign="center" transparent="1" zPosition="4" />
+        <eLabel position="{b3x},{bbar_y}" size="{bar_w},{bar_h}" backgroundColor="#004a90d9" zPosition="4" />
     </screen>
     """.format(
-        sw=sw, sh=sh, title=PLUGIN_NAME, sbg=screen_bg, bg_markup=bg_markup, cfg_bg=c["setup_bg"],
-        title_c=c["title"], meta_c=c["meta"], body_c=c["body"],
+        sw=sw, sh=sh, title=PLUGIN_NAME, hdr_h=hdr_h, fy=sh - ftr_h, dv=c["divider"],
+        cfg_bg=c["setup_bg"], sel_bg=c["sel_bg"], fg=c["fg"], fg_sel=c["fg_sel"],
+        title_c=c["title"], meta_c=c["meta"],
         px=px, hp=max(8, (hdr_h - _scaled(68, dw)) // 2),
         vw=int(iw * 0.25), vh=_scaled(46, dw), vp=max(12, (hdr_h - _scaled(46, dw)) // 2),
         htx=px + int(iw * 0.26), htw=int(iw * 0.74), hh=_scaled(68, dw),
@@ -539,7 +594,7 @@ def build_dynamic_browser_skin():
     sh = min(_scaled(1020, dw), desktop_limit(dh))
     px = _scaled(64, dw)
     hdr_h = int(round(sh * 0.112))
-    ftr_h = int(round(sh * 0.106))
+    ftr_h = int(round(sh * 0.102))
     iw = max(400, sw - px * 2)
     f_hdr = max(22, _scaled(40, dw))
     f_title = max(24, _scaled(44, dw))
@@ -553,36 +608,38 @@ def build_dynamic_browser_skin():
 
     if card_png:
         screen_bg = "#ff000000"
-        bg_markup = '<ePixmap pixmap="{png}" position="0,0" size="{sw},{sh}" scale="1" alphatest="blend" />'.format(
+        bg_markup = '<ePixmap pixmap="{png}" position="0,0" size="{sw},{sh}" scale="1" alphatest="blend" zPosition="-2" />'.format(
             png=card_png, sw=sw, sh=sh
         )
+        nav_markup = ""
     else:
         screen_bg = c["setup_bg"]
         bg_markup = (
-            '<eLabel position="0,0" size="{sw},{hdr_h}" backgroundColor="{dv}" />'
-            '<eLabel position="{px},{fy}" size="{iw},2" backgroundColor="{dv}" />'
+            '<eLabel position="0,0" size="{sw},{hdr_h}" backgroundColor="{dv}" zPosition="-2" />'
+            '<eLabel position="{px},{fy}" size="{iw},2" backgroundColor="{dv}" zPosition="-2" />'
         ).format(sw=sw, hdr_h=hdr_h, px=px, fy=sh - ftr_h, iw=iw, dv=c["divider"])
+        nav_markup = '<widget name="nav_hint" position="{px},{hint_y}" size="{iw},{hh_bot}" font="{f_main};{f_meta}" foregroundColor="{title_c}" halign="center" valign="center" transparent="1" zPosition="4" />'.format(
+            px=px, hint_y=hint_y, iw=iw, hh_bot=_scaled(58, dw), f_main=FONT_MAIN, f_meta=f_meta, title_c=c["title"]
+        )
 
     return """
     <screen name="AdhkarBrowserScreen" position="center,center" size="{sw},{sh}" title="{title}" flags="wfNoBorder" backgroundColor="{sbg}">
         {bg_markup}
-        <widget name="counter" position="{px},{cp}" size="{cw},{ch}" font="Regular;{f_meta}" foregroundColor="{meta_c}" halign="left" valign="center" transparent="1" />
-        <widget name="cat_title" position="{tx},{hp}" size="{tw},{hh}" font="{f_bold};{f_hdr}" foregroundColor="{title_c}" halign="right" valign="center" transparent="1" />
+        <widget name="counter" position="{px},{cp}" size="{cw},{ch}" font="Regular;{f_meta}" foregroundColor="{meta_c}" halign="left" valign="center" transparent="1" zPosition="4" />
+        <widget name="cat_title" position="{tx},{hp}" size="{tw},{hh}" font="{f_bold};{f_hdr}" foregroundColor="{title_c}" halign="right" valign="center" transparent="1" zPosition="4" />
 
-        <widget name="dhikr_title" position="{px},{title_y}" size="{iw},{th}" font="{f_bold};{f_title}" foregroundColor="{accent}" halign="center" valign="center" transparent="1" />
-        <widget name="dhikr_text" position="{px},{body_y}" size="{iw},{body_h}" font="{f_main};{f_body}" foregroundColor="{body_c}" halign="center" valign="center" transparent="1" />
-        <widget name="dhikr_ref" position="{px},{ref_y}" size="{iw},{rh}" font="{f_main};{f_meta}" foregroundColor="{meta_c}" halign="center" valign="center" transparent="1" />
-
-        <widget name="nav_hint" position="{px},{hint_y}" size="{iw},{hh_bot}" font="{f_main};{f_meta}" foregroundColor="{title_c}" halign="center" valign="center" transparent="1" />
+        <widget name="dhikr_title" position="{px},{title_y}" size="{iw},{th}" font="{f_bold};{f_title}" foregroundColor="{accent}" halign="center" valign="center" transparent="1" zPosition="4" />
+        <widget name="dhikr_text" position="{px},{body_y}" size="{iw},{body_h}" font="{f_main};{f_body}" foregroundColor="{body_c}" halign="center" valign="center" transparent="1" zPosition="4" />
+        <widget name="dhikr_ref" position="{px},{ref_y}" size="{iw},{rh}" font="{f_main};{f_meta}" foregroundColor="{meta_c}" halign="center" valign="center" transparent="1" zPosition="4" />
+        {nav_markup}
     </screen>
     """.format(
-        sw=sw, sh=sh, title=PLUGIN_NAME, sbg=screen_bg, bg_markup=bg_markup,
+        sw=sw, sh=sh, title=PLUGIN_NAME, sbg=screen_bg, bg_markup=bg_markup, nav_markup=nav_markup,
         title_c=c["title"], meta_c=c["meta"], body_c=c["body"], accent=c["accent"],
         px=px, hp=max(8, (hdr_h - _scaled(64, dw)) // 2), tx=px + int(iw * 0.28), tw=int(iw * 0.72), hh=_scaled(64, dw),
         cp=max(12, (hdr_h - _scaled(48, dw)) // 2), cw=int(iw * 0.26), ch=_scaled(48, dw),
         title_y=title_y, iw=iw, th=_scaled(76, dw),
         body_y=body_y, body_h=body_h, ref_y=ref_y, rh=_scaled(60, dw),
-        hint_y=hint_y, hh_bot=_scaled(58, dw),
         f_hdr=f_hdr, f_title=f_title, f_body=f_body, f_main=FONT_MAIN, f_bold=FONT_BOLD, f_meta=f_meta,
     )
 
@@ -607,7 +664,9 @@ class AdhkarOverlay(Screen):
         self.max_cycle = int(config.plugins.adhkar.cycle_count.value)
         self._active_updater = None
         self._is_closed = False
+        self._pixmap_cache = {}
 
+        self["dhikr_img"] = Pixmap()
         self["dhikr_title"] = Label("")
         self["dhikr_clock"] = Label("")
         self["dhikr_body"] = Label("")
@@ -674,13 +733,47 @@ class AdhkarOverlay(Screen):
             return "أَذْكَارُ الْمَسَاءِ"
         return "أَذْكَارٌ مُتَفَرِّقَةٌ"
 
+    def _show_dhikr_pixmap(self, img_path):
+        try:
+            widget = self["dhikr_img"]
+            inst = getattr(widget, "instance", None)
+            if inst is None:
+                return False
+            try:
+                inst.setScale(1)
+            except Exception:
+                pass
+            if _LoadPixmap is not None:
+                pm = self._pixmap_cache.get(img_path)
+                if pm is None:
+                    pm = _LoadPixmap(img_path)
+                    if pm is not None:
+                        self._pixmap_cache[img_path] = pm
+                if pm is None:
+                    return False
+                inst.setPixmap(pm)
+            else:
+                inst.setPixmapFromFile(img_path)
+            widget.show()
+            return True
+        except Exception as exc:
+            _log_error("AdhkarOverlay._show_dhikr_pixmap", exc)
+            return False
+
+    def _hide_dhikr_pixmap(self):
+        try:
+            self["dhikr_img"].hide()
+        except Exception:
+            pass
+
     def _render_current(self):
         if self._is_closed:
             return
         try:
             if not self.dhikr_list:
-                self["dhikr_title"].setText(shape_ar("أَذْكَارُ الْيَوْمِ وَاللَّيْلَةِ", is_dhikr=True))
-                self["dhikr_body"].setText(shape_ar("لَا تُوجَدُ أَذْكَارٌ مُفَعَّلَةٌ فِي هَذَا الْقِسْمِ."))
+                self._hide_dhikr_pixmap()
+                self["dhikr_title"].setText(shape_ar("أذكار اليوم والليلة"))
+                self["dhikr_body"].setText(shape_ar("لا توجد أذكار مفعلة في هذا القسم."))
                 self["dhikr_meta"].setText("")
                 self["dhikr_clock"].setText("")
                 self["menu_badge"].setText("MENU")
@@ -689,25 +782,40 @@ class AdhkarOverlay(Screen):
                 return
 
             item = self.dhikr_list[self.dhikr_index % len(self.dhikr_list)]
+
+            if _is_enabled(config.plugins.adhkar.show_clock):
+                self["dhikr_clock"].setText(datetime.now().strftime("%H:%M"))
+            else:
+                self["dhikr_clock"].setText("")
+
+            # Primary path: crystal-clear HarfBuzz/Pango/Cairo pre-rendered PNG with PERFECT Arabic tashkeel!
+            # Works identically on EGAMI X OS, OpenATV, OpenPLi, OpenBH, VTi, Pure2 regardless of system font!
+            img_path = _dhikr_img_path(item.get("id", "")) if _is_enabled(config.plugins.adhkar.show_tashkeel) else ""
+            if img_path and self._show_dhikr_pixmap(img_path):
+                self["dhikr_title"].setText("")
+                self["dhikr_body"].setText("")
+                self["dhikr_meta"].setText("")
+                self["menu_badge"].setText("")
+                self["menu_hint_ar"].setText("")
+                self["update_hint_ar"].setText("")
+                return
+
+            # Fallback path (custom user-added dhikr or when tashkeel is switched off)
+            self._hide_dhikr_pixmap()
             item_title = item.get("title", "")
             title_line = self._category_label() + " : " + item_title if item_title else self._category_label()
             self["dhikr_title"].setText(shape_ar(title_line, is_dhikr=True))
             self["dhikr_body"].setText(shape_ar(item.get("text", ""), is_dhikr=True))
 
             meta_parts = []
-            if config.plugins.adhkar.show_source.value and item.get("reference"):
+            if _is_enabled(config.plugins.adhkar.show_source) and item.get("reference"):
                 ref_clean = str(item.get("reference", "")).replace(" · ", "، ").replace("·", "،")
                 meta_parts.append(ref_clean)
-            if config.plugins.adhkar.show_repeat.value:
+            if _is_enabled(config.plugins.adhkar.show_repeat):
                 meta_parts.append("التكرار: " + str(item.get("repeat", 1)))
             self["dhikr_meta"].setText(shape_ar("، ".join(meta_parts), is_dhikr=True))
 
-            if config.plugins.adhkar.show_clock.value:
-                self["dhikr_clock"].setText(datetime.now().strftime("%H:%M"))
-            else:
-                self["dhikr_clock"].setText("")
-
-            if config.plugins.adhkar.show_menu_hint.value:
+            if _is_enabled(config.plugins.adhkar.show_menu_hint):
                 self["menu_badge"].setText("MENU")
                 self["menu_hint_ar"].setText(shape_ar("الإعدادات"))
                 self["update_hint_ar"].setText(shape_ar("تحديث"))
@@ -803,7 +911,8 @@ class AdhkarBrowserScreen(Screen):
         self["dhikr_title"] = Label("")
         self["dhikr_text"] = Label("")
         self["dhikr_ref"] = Label("")
-        self["nav_hint"] = Label(shape_ar("يمين أو يسار: التالي والسابق، الأصفر: تبديل القسم، القائمة: الإعدادات"))
+        if not _skin_image_path("browser"):
+            self["nav_hint"] = Label(shape_ar("يمين أو يسار: التالي والسابق، الأصفر: تبديل القسم، القائمة: الإعدادات"))
 
         self["actions"] = ActionMap(
             ["OkCancelActions", "DirectionActions", "ColorActions", "MenuActions"],
@@ -890,8 +999,8 @@ class AdhkarSetup(ConfigListScreen, Screen):
 
         def _section_sep(label):
             return getConfigListEntry(
-                shape_ar(label),
-                ConfigSelection(default="sec", choices=[("sec", "────")]),
+                shape_ar("━━  " + label + "  ━━"),
+                ConfigSelection(default="sec", choices=[("sec", "")]),
             )
 
         self._editable_entries = [
@@ -926,7 +1035,7 @@ class AdhkarSetup(ConfigListScreen, Screen):
         ]
 
         self.list = [
-            _section_sep("أَوْقَاتُ التَّنْبِيهَاتِ وَالْجَدْوَلَةُ"),
+            _section_sep("أوقات التنبيهات والجدولة"),
             getConfigListEntry(shape_ar("تفعيل تنبيه أذكار الصباح"), self.cfg.enable_morning),
             getConfigListEntry(shape_ar("ساعة أذكار الصباح (0 حتى 23)"), self.cfg.morning_hour),
             getConfigListEntry(shape_ar("دقيقة أذكار الصباح (0 حتى 59)"), self.cfg.morning_minute),
@@ -938,7 +1047,7 @@ class AdhkarSetup(ConfigListScreen, Screen):
             getConfigListEntry(shape_ar("مدة عرض كل ذكر (ثانية)"), self.cfg.display_duration),
             getConfigListEntry(shape_ar("عدد الأذكار في كل تنبيه"), self.cfg.cycle_count),
 
-            _section_sep("الْمَظْهَرُ وَالْمَوْضِعُ وَالْخُطُوطُ"),
+            _section_sep("المظهر والموضع والخطوط"),
             getConfigListEntry(shape_ar("سمة التصميم الزجاجي"), self.cfg.theme),
             getConfigListEntry(shape_ar("مكان ظهور الأذكار على الشاشة"), self.cfg.position_preset),
             getConfigListEntry(shape_ar("إحداثي X للموضع المخصص"), self.cfg.pos_x),
@@ -951,28 +1060,29 @@ class AdhkarSetup(ConfigListScreen, Screen):
             getConfigListEntry(shape_ar("وضوح الخلفية (%)"), self.cfg.opacity),
             getConfigListEntry(shape_ar("محاذاة النص العربي"), self.cfg.text_align),
 
-            _section_sep("التَّشْكِيلُ وَاللُّغَةُ الْعَرَبِيَّةُ"),
-            getConfigListEntry(shape_ar("إظهار التشكيل الكامل (الشَّكْلُ)"), self.cfg.show_tashkeel),
-            getConfigListEntry(shape_ar("محرك عرض الحروف العربية"), self.cfg.arabic_mode),
+            _section_sep("التشكيل واللغة العربية"),
+            getConfigListEntry(shape_ar("إظهار التشكيل الكامل (الشكل)"), self.cfg.show_tashkeel),
+            getConfigListEntry(shape_ar("محرك عرض الحروف العربية (للنصوص المخصصة)"), self.cfg.arabic_mode),
             getConfigListEntry(shape_ar("إظهار الساعة داخل شاشة الذكر"), self.cfg.show_clock),
             getConfigListEntry(shape_ar("إظهار عدد التكرار"), self.cfg.show_repeat),
             getConfigListEntry(shape_ar("إظهار المصدر"), self.cfg.show_source),
             getConfigListEntry(shape_ar("إظهار تلميح زر الإعدادات"), self.cfg.show_menu_hint),
 
-            _section_sep("النِّظَامُ وَالتَّحْدِيثُ التِّلْقَائِيُّ"),
+            _section_sep("النظام والتحديث التلقائي"),
             getConfigListEntry(shape_ar("فحص التحديث تلقائياً عند التشغيل"), self.cfg.auto_update_check),
         ]
 
         self.onChangedEntry = []
         ConfigListScreen.__init__(self, self.list, session=session)
 
-        self["header_title"] = Label(shape_ar("إِعْدَادَاتُ أَذْكَارِ الْيَوْمِ وَاللَّيْلَةِ", is_dhikr=True))
-        self["header_version"] = Label("v" + PLUGIN_VERSION + " | " + res_tag)
-        self["status_bar"] = Label(shape_ar("الأخضر: حفظ، الأصفر: معاينة فورية، الأزرق: فحص التحديث"))
-        self["key_red"] = Label(shape_ar("إلغاء"))
-        self["key_green"] = Label(shape_ar("حفظ"))
-        self["key_yellow"] = Label(shape_ar("معاينة فورية"))
-        self["key_blue"] = Label(shape_ar("تحديث تلقائي"))
+        if not _skin_image_path("setup"):
+            self["header_title"] = Label(shape_ar("إعدادات أذكار اليوم والليلة"))
+            self["header_version"] = Label("v" + PLUGIN_VERSION + " | " + res_tag)
+            self["status_bar"] = Label(shape_ar("الأخضر: حفظ، الأصفر: معاينة فورية، الأزرق: فحص التحديث"))
+            self["key_red"] = Label(shape_ar("إلغاء"))
+            self["key_green"] = Label(shape_ar("حفظ"))
+            self["key_yellow"] = Label(shape_ar("معاينة فورية"))
+            self["key_blue"] = Label(shape_ar("تحديث تلقائي"))
 
         # Keep priority 0 and DO NOT intercept OK/arrows/digits so ConfigListScreen handles editing natively
         self["setupActions"] = ActionMap(
@@ -1121,7 +1231,7 @@ class AdhkarScheduler(object):
         self.boot_timer = None
         self._boot_conn = None
         self._boot_mode = "none"
-        if config.plugins.adhkar.auto_update_check.value:
+        if _is_enabled(config.plugins.adhkar.auto_update_check):
             self.boot_updater = AdhkarAutoUpdater(session, silent=True)
             self.boot_timer = eTimer()
             self._boot_conn, self._boot_mode = _bind_timer(self.boot_timer, self._run_boot_update)
@@ -1155,7 +1265,7 @@ class AdhkarScheduler(object):
                 pass
 
             if (
-                config.plugins.adhkar.enable_morning.value
+                _is_enabled(config.plugins.adhkar.enable_morning)
                 and self.last_morning_date != today
                 and now.hour == int(config.plugins.adhkar.morning_hour.value)
                 and now.minute == int(config.plugins.adhkar.morning_minute.value)
@@ -1165,7 +1275,7 @@ class AdhkarScheduler(object):
                 return
 
             if (
-                config.plugins.adhkar.enable_evening.value
+                _is_enabled(config.plugins.adhkar.enable_evening)
                 and self.last_evening_date != today
                 and now.hour == int(config.plugins.adhkar.evening_hour.value)
                 and now.minute == int(config.plugins.adhkar.evening_minute.value)
@@ -1174,7 +1284,7 @@ class AdhkarScheduler(object):
                 self.session.open(AdhkarOverlay, category="evening", auto_close=True)
                 return
 
-            if config.plugins.adhkar.enable_periodic.value:
+            if _is_enabled(config.plugins.adhkar.enable_periodic):
                 interval_sec = int(config.plugins.adhkar.periodic_interval.value) * 60
                 if time.time() - self.last_periodic_ts >= interval_sec:
                     self.last_periodic_ts = time.time()
