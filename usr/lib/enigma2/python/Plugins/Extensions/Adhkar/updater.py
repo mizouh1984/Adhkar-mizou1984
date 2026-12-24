@@ -58,11 +58,32 @@ class AdhkarAutoUpdater(object):
             self.container.appClosed.append(self._on_install_finished)
         self._result = None
         self._pending_ipk_url = ""
+        self._timer_mode = "none"
+        self._timer_conn = None
         self._timer = eTimer()
+        if hasattr(self._timer, "callback"):
+            try:
+                self._timer.callback.append(self._handle_result_ui)
+                self._timer_mode = "callback"
+            except Exception:
+                pass
+        if self._timer_mode == "none":
+            try:
+                self._timer_conn = self._timer.timeout.connect(self._handle_result_ui)
+                self._timer_mode = "connect"
+            except Exception:
+                pass
+
+    def _stop_poll_timer(self):
         try:
-            self._timer_conn = self._timer.timeout.connect(self._handle_result_ui)
-        except AttributeError:
-            self._timer.callback.append(self._handle_result_ui)
+            if self._timer is not None:
+                self._timer.stop()
+                if self._timer_mode == "callback" and hasattr(self._timer, "callback"):
+                    if self._handle_result_ui in self._timer.callback:
+                        self._timer.callback.remove(self._handle_result_ui)
+        except Exception:
+            pass
+        self._timer_conn = None
 
     def start_check(self):
         if not self.update_url:
@@ -75,7 +96,10 @@ class AdhkarAutoUpdater(object):
                 )
             return
         self._result = None
-        self._timer.start(250, False)
+        try:
+            self._timer.start(250, False)
+        except Exception:
+            return
         thread = threading.Thread(target=self._worker_check)
         thread.daemon = True
         thread.start()
@@ -101,7 +125,7 @@ class AdhkarAutoUpdater(object):
     def _handle_result_ui(self):
         if self._result is None:
             return
-        self._timer.stop()
+        self._stop_poll_timer()
         res = self._result or {}
         if not res.get("ok"):
             if not self.silent:
