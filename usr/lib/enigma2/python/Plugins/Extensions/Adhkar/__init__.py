@@ -3,7 +3,7 @@ from __future__ import absolute_import
 
 import base64
 
-PLUGIN_VERSION = "1.0.5"
+PLUGIN_VERSION = "1.0.6"
 PLUGIN_NAME = "Adhkar-mizou1984"
 _UPD_FEED = "aHR0cHM6Ly9yYXcuZ2l0aHVidXNlcmNvbnRlbnQuY29tL21pem91aDE5ODQvQWRoa2FyLW1pem91MTk4NC9tYWluL3ZlcnNpb24uanNvbg=="
 
