@@ -1,9 +1,8 @@
 Package: enigma2-plugin-extensions-adhkar-mizou1984
-Version: 1.0.2
+Version: 1.0.3
 Architecture: all
 Section: extra
 Priority: optional
 Maintainer: mizouh1984
-Homepage: https://github.com/mizouh1984/Adhkar-mizou1984
 Depends: enigma2
-Description: Adhkar-mizou1984 Full HD Enigma2 Plugin (Arabic morning & evening reminders with customizable fonts, positions, MENU setup, and GitHub auto-updater)
+Description: Adhkar-mizou1984 WQHD (2560x1440) / Full HD Enigma2 Plugin (Arabic morning & evening Adhkar with full tashkeel, customizable fonts & positions, MENU setup, and automatic updates)

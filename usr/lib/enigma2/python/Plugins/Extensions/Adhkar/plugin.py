@@ -3,21 +3,21 @@ from __future__ import absolute_import, print_function
 
 import io
 import os
+import re
 import time
+import traceback
 from datetime import datetime
 
-from enigma import addFont, eTimer
+from enigma import addFont, eTimer, getDesktop
 from Plugins.Plugin import PluginDescriptor
 from Components.ActionMap import ActionMap
 from Components.ConfigList import ConfigListScreen
 from Components.Label import Label
 from Components.config import (
-    ConfigClock,
     ConfigEnableDisable,
     ConfigInteger,
     ConfigSelection,
     ConfigSubsection,
-    ConfigText,
     config,
     configfile,
     getConfigListEntry,
@@ -25,19 +25,54 @@ from Components.config import (
 from Screens.MessageBox import MessageBox
 from Screens.Screen import Screen
 
-from . import PLUGIN_NAME, PLUGIN_VERSION, UPDATE_CHECK_URL
+from . import PLUGIN_NAME, PLUGIN_VERSION
 from .adhkar_data import load_adhkar_data
 from .updater import AdhkarAutoUpdater
 
+LOG_PATH = "/tmp/adhkar_crash.log"
+
+
+def _log_error(context, exc=None):
+    try:
+        with io.open(LOG_PATH, "a", encoding="utf-8") as handle:
+            handle.write("\n--- [{0}] {1} ---\n".format(datetime.now().isoformat(), context))
+            if exc is not None:
+                handle.write(str(exc) + "\n")
+            handle.write(traceback.format_exc() + "\n")
+    except Exception:
+        pass
+
+
+# Arabic reshaper configured to KEEP ALL harakat / tashkeel accurately above/below letters
+_ARABIC_RESHAPER = None
+_BIDI_GET_DISPLAY = None
 try:
-    import arabic_reshaper
-    from bidi.algorithm import get_display
-    HAS_ARABIC_SHAPER = True
+    from arabic_reshaper import ArabicReshaper
+    from bidi.algorithm import get_display as _bidi_display
+
+    _ARABIC_RESHAPER = ArabicReshaper(
+        configuration={
+            "delete_harakat": False,
+            "support_ligatures": True,
+            "shift_harakat_position": False,
+            "use_unshaped_instead_of_isolated": False,
+        }
+    )
+    _BIDI_GET_DISPLAY = _bidi_display
 except Exception:
-    HAS_ARABIC_SHAPER = False
+    try:
+        import arabic_reshaper as _legacy_reshaper
+        from bidi.algorithm import get_display as _bidi_display
+
+        _ARABIC_RESHAPER = _legacy_reshaper
+        _BIDI_GET_DISPLAY = _bidi_display
+    except Exception:
+        _ARABIC_RESHAPER = None
+        _BIDI_GET_DISPLAY = None
+
+_HARAKAT_RE = re.compile(u"[\u064B-\u065F\u0670\u06D6-\u06ED]")
 
 PLUGIN_DIR = os.path.dirname(os.path.abspath(__file__))
-SKIN_PATH = os.path.join(PLUGIN_DIR, "skin_fhd.xml")
 
 THEME_PALETTES = {
     "emerald-gold": {
@@ -99,17 +134,29 @@ ALIGN_CHOICES = [
     ("right", "محاذاة لليمين"),
 ]
 
-# Register preferred Arabic font if available on the receiver
+
+def _get_desktop_size():
+    try:
+        size = getDesktop(0).size()
+        w = int(size.width())
+        h = int(size.height())
+        if w > 0 and h > 0:
+            return w, h
+    except Exception:
+        pass
+    return 2560, 1440
+
+
 def _register_arabic_font():
     candidates = [
         os.path.join(PLUGIN_DIR, "fonts", "Amiri-Regular.ttf"),
+        os.path.join(PLUGIN_DIR, "fonts", "ScheherazadeNew-Regular.ttf"),
         "/usr/share/fonts/Amiri-Regular.ttf",
+        "/usr/share/fonts/ScheherazadeNew-Regular.ttf",
         "/usr/share/fonts/NotoNaskhArabic-Regular.ttf",
         "/usr/share/fonts/ae_AlHor.ttf",
         "/usr/share/fonts/ae_AlMothnna.ttf",
         "/usr/share/fonts/DejaVuSans.ttf",
-        "/usr/share/fonts/LiberationSans-Regular.ttf",
-        "/usr/share/fonts/OpenSans-Regular.ttf",
     ]
     for path in candidates:
         if os.path.exists(path):
@@ -123,8 +170,9 @@ def _register_arabic_font():
     try:
         for root, _dirs, files in os.walk("/usr/share/fonts"):
             for fname in sorted(files):
-                if fname.lower().endswith(".ttf") and (
-                    "arabic" in fname.lower() or "amiri" in fname.lower() or "dejavu" in fname.lower() or "naskh" in fname.lower()
+                low = fname.lower()
+                if low.endswith(".ttf") and (
+                    "amiri" in low or "naskh" in low or "scheherazade" in low or "arabic" in low or "dejavu" in low
                 ):
                     fpath = os.path.join(root, fname)
                     try:
@@ -145,153 +193,281 @@ FONT_BODY = "AdhkarBody" if REGISTERED_FONT else "Regular"
 FONT_META = "AdhkarMeta" if REGISTERED_FONT else "Regular"
 
 
-# Persistent Enigma2 configuration
+# Persistent Enigma2 configuration (WQHD 2560x1440 baseline, rock-solid ConfigInteger/Selection only — zero ConfigClock/ConfigText crashes)
 config.plugins.adhkar = ConfigSubsection()
 config.plugins.adhkar.enable_morning = ConfigEnableDisable(default=True)
-config.plugins.adhkar.morning_time = ConfigClock(default=(6 * 3600 + 30 * 60))
+config.plugins.adhkar.morning_hour = ConfigInteger(default=6, limits=(0, 23))
+config.plugins.adhkar.morning_minute = ConfigInteger(default=30, limits=(0, 59))
 config.plugins.adhkar.enable_evening = ConfigEnableDisable(default=True)
-config.plugins.adhkar.evening_time = ConfigClock(default=(17 * 3600 + 45 * 60))
+config.plugins.adhkar.evening_hour = ConfigInteger(default=17, limits=(0, 23))
+config.plugins.adhkar.evening_minute = ConfigInteger(default=45, limits=(0, 59))
 config.plugins.adhkar.enable_periodic = ConfigEnableDisable(default=True)
 config.plugins.adhkar.periodic_interval = ConfigInteger(default=30, limits=(5, 240))
 config.plugins.adhkar.display_duration = ConfigInteger(default=18, limits=(5, 120))
 config.plugins.adhkar.cycle_count = ConfigInteger(default=3, limits=(1, 15))
 config.plugins.adhkar.position_preset = ConfigSelection(default="bottom-center", choices=POSITION_CHOICES)
-config.plugins.adhkar.pos_x = ConfigInteger(default=310, limits=(0, 1400))
-config.plugins.adhkar.pos_y = ConfigInteger(default=756, limits=(0, 900))
-config.plugins.adhkar.box_width = ConfigInteger(default=1300, limits=(520, 1760))
-config.plugins.adhkar.box_height = ConfigInteger(default=268, limits=(180, 620))
-config.plugins.adhkar.title_font_size = ConfigInteger(default=34, limits=(22, 64))
-config.plugins.adhkar.body_font_size = ConfigInteger(default=38, limits=(24, 72))
-config.plugins.adhkar.meta_font_size = ConfigInteger(default=21, limits=(16, 36))
+config.plugins.adhkar.pos_x = ConfigInteger(default=400, limits=(0, 1880))
+config.plugins.adhkar.pos_y = ConfigInteger(default=986, limits=(0, 1200))
+config.plugins.adhkar.box_width = ConfigInteger(default=1760, limits=(680, 2360))
+config.plugins.adhkar.box_height = ConfigInteger(default=380, limits=(240, 820))
+config.plugins.adhkar.title_font_size = ConfigInteger(default=44, limits=(26, 84))
+config.plugins.adhkar.body_font_size = ConfigInteger(default=50, limits=(28, 96))
+config.plugins.adhkar.meta_font_size = ConfigInteger(default=28, limits=(18, 48))
 config.plugins.adhkar.opacity = ConfigInteger(default=88, limits=(45, 98))
 config.plugins.adhkar.theme = ConfigSelection(default="emerald-gold", choices=THEME_CHOICES)
 config.plugins.adhkar.text_align = ConfigSelection(default="center", choices=ALIGN_CHOICES)
+config.plugins.adhkar.show_tashkeel = ConfigEnableDisable(default=True)
 config.plugins.adhkar.use_reshaper = ConfigEnableDisable(default=True)
 config.plugins.adhkar.show_clock = ConfigEnableDisable(default=True)
 config.plugins.adhkar.show_menu_hint = ConfigEnableDisable(default=True)
 config.plugins.adhkar.show_repeat = ConfigEnableDisable(default=True)
 config.plugins.adhkar.show_source = ConfigEnableDisable(default=True)
 config.plugins.adhkar.auto_update_check = ConfigEnableDisable(default=True)
-config.plugins.adhkar.update_url = ConfigText(default="https://raw.githubusercontent.com/mizouh1984/Adhkar-mizou1984/main/version.json", fixed_size=False)
 
 
-def shape_ar(text):
+def shape_ar(text, is_dhikr=False):
     if text is None:
         return ""
-    value = str(text)
-    if config.plugins.adhkar.use_reshaper.value and HAS_ARABIC_SHAPER:
+    try:
+        if isinstance(text, bytes):
+            value = text.decode("utf-8", "ignore")
+        else:
+            value = str(text)
+    except Exception:
+        return ""
+
+    if is_dhikr and not config.plugins.adhkar.show_tashkeel.value:
         try:
-            reshaped = arabic_reshaper.reshape(value)
-            return get_display(reshaped)
+            value = _HARAKAT_RE.sub("", value)
+        except Exception:
+            pass
+
+    if config.plugins.adhkar.use_reshaper.value and _ARABIC_RESHAPER is not None and _BIDI_GET_DISPLAY is not None:
+        try:
+            reshaped = _ARABIC_RESHAPER.reshape(value)
+            return _BIDI_GET_DISPLAY(reshaped)
         except Exception:
             return value
     return value
 
 
-def compute_overlay_geometry():
-    w = int(config.plugins.adhkar.box_width.value)
-    h = int(config.plugins.adhkar.box_height.value)
+def _scaled(val, desktop_w):
+    return max(1, int(round(val * (float(desktop_w) / float(2560)))))
+
+
+def compute_overlay_geometry(desktop_w, desktop_h):
+    w = _scaled(int(config.plugins.adhkar.box_width.value), desktop_w)
+    h = _scaled(int(config.plugins.adhkar.box_height.value), desktop_w)
+    w = min(w, max(400, desktop_w - 40))
+    h = min(h, max(160, desktop_h - 40))
     preset = config.plugins.adhkar.position_preset.value
-    mx = 64
-    my = 56
-    max_x = max(0, 1920 - w)
-    max_y = max(0, 1080 - h)
+    mx = _scaled(84, desktop_w)
+    my = _scaled(74, desktop_w)
+    max_x = max(0, desktop_w - w)
+    max_y = max(0, desktop_h - h)
 
     if preset == "top-right":
-        return max(0, min(max_x, 1920 - w - mx)), my, w, h
+        return max(0, min(max_x, desktop_w - w - mx)), my, w, h
     if preset == "top-center":
-        return (1920 - w) // 2, my, w, h
+        return (desktop_w - w) // 2, my, w, h
     if preset == "top-left":
         return mx, my, w, h
     if preset == "middle-right":
-        return max(0, min(max_x, 1920 - w - mx)), (1080 - h) // 2, w, h
+        return max(0, min(max_x, desktop_w - w - mx)), (desktop_h - h) // 2, w, h
     if preset == "center":
-        return (1920 - w) // 2, (1080 - h) // 2, w, h
+        return (desktop_w - w) // 2, (desktop_h - h) // 2, w, h
     if preset == "middle-left":
-        return mx, (1080 - h) // 2, w, h
+        return mx, (desktop_h - h) // 2, w, h
     if preset == "bottom-right":
-        return max(0, min(max_x, 1920 - w - mx)), max(0, min(max_y, 1080 - h - my)), w, h
+        return max(0, min(max_x, desktop_w - w - mx)), max(0, min(max_y, desktop_h - h - my)), w, h
     if preset == "bottom-center":
-        return (1920 - w) // 2, max(0, min(max_y, 1080 - h - my)), w, h
+        return (desktop_w - w) // 2, max(0, min(max_y, desktop_h - h - my)), w, h
     if preset == "bottom-left":
-        return mx, max(0, min(max_y, 1080 - h - my)), w, h
+        return mx, max(0, min(max_y, desktop_h - h - my)), w, h
 
-    x = max(0, min(max_x, int(config.plugins.adhkar.pos_x.value)))
-    y = max(0, min(max_y, int(config.plugins.adhkar.pos_y.value)))
+    x = max(0, min(max_x, _scaled(int(config.plugins.adhkar.pos_x.value), desktop_w)))
+    y = max(0, min(max_y, _scaled(int(config.plugins.adhkar.pos_y.value), desktop_w)))
     return x, y, w, h
 
 
-def build_dynamic_overlay_skin():
-    x, y, w, h = compute_overlay_geometry()
+def _theme_colors():
     theme = THEME_PALETTES.get(config.plugins.adhkar.theme.value, THEME_PALETTES["emerald-gold"])
     opacity = int(config.plugins.adhkar.opacity.value)
     alpha = int(round(((100 - max(0, min(100, opacity))) / 100.0) * 255))
-    bg_argb = "#{0:02x}{1}".format(alpha, theme["bg"].lstrip("#"))
-    border = "#00" + theme["border"].lstrip("#")
-    divider = "#00" + theme["divider"].lstrip("#")
-    title_c = "#00" + theme["title"].lstrip("#")
-    body_c = "#00" + theme["body"].lstrip("#")
-    meta_c = "#00" + theme["meta"].lstrip("#")
+    return {
+        "bg": "#{0:02x}{1}".format(alpha, theme["bg"].lstrip("#")),
+        "setup_bg": "#0f" + theme["bg"].lstrip("#"),
+        "border": "#00" + theme["border"].lstrip("#"),
+        "divider": "#00" + theme["divider"].lstrip("#"),
+        "title": "#00" + theme["title"].lstrip("#"),
+        "body": "#00" + theme["body"].lstrip("#"),
+        "meta": "#00" + theme["meta"].lstrip("#"),
+        "accent": "#00" + theme["border"].lstrip("#"),
+    }
 
-    pad = 38
-    iw = max(300, w - pad * 2)
-    t_size = int(config.plugins.adhkar.title_font_size.value)
-    b_size = int(config.plugins.adhkar.body_font_size.value)
-    m_size = int(config.plugins.adhkar.meta_font_size.value)
-    t_h = max(46, int(t_size * 1.45))
-    f_h = 40
-    body_y = 22 + t_h + 12
-    body_h = max(76, h - body_y - f_h - 16)
-    footer_y = h - f_h - 12
+
+def build_dynamic_overlay_skin():
+    dw, dh = _get_desktop_size()
+    x, y, w, h = compute_overlay_geometry(dw, dh)
+    c = _theme_colors()
+
+    b_thick = max(2, _scaled(4, dw))
+    pad = _scaled(52, dw)
+    iw = max(260, w - pad * 2)
+    t_size = max(18, _scaled(int(config.plugins.adhkar.title_font_size.value), dw))
+    b_size = max(20, _scaled(int(config.plugins.adhkar.body_font_size.value), dw))
+    m_size = max(14, _scaled(int(config.plugins.adhkar.meta_font_size.value), dw))
+    hint_size = max(14, m_size - 2)
+    t_h = max(40, int(t_size * 1.75))
+    f_h = max(32, int(m_size * 1.95))
+    top_pad = _scaled(22, dw)
+    body_y = top_pad + t_h + _scaled(12, dw)
+    body_h = max(84, h - body_y - f_h - _scaled(18, dw))
+    footer_y = h - f_h - _scaled(14, dw)
     align = config.plugins.adhkar.text_align.value
 
     return """
     <screen name="AdhkarOverlay" position="{x},{y}" size="{w},{h}" flags="wfNoBorder" backgroundColor="{bg}" zPosition="99">
-        <eLabel position="0,0" size="{w},3" backgroundColor="{border}" zPosition="2" />
-        <eLabel position="0,{h_b}" size="{w},3" backgroundColor="{border}" zPosition="2" />
-        <eLabel position="0,0" size="3,{h}" backgroundColor="{border}" zPosition="2" />
-        <eLabel position="{w_r},0" size="3,{h}" backgroundColor="{border}" zPosition="2" />
-        <widget name="dhikr_title" position="{pad},18" size="{title_w},{t_h}" font="{f_title};{t_size}" foregroundColor="{title_c}" backgroundColor="{bg}" halign="{align}" valign="center" transparent="1" zPosition="3" />
-        <widget name="dhikr_clock" position="{clock_x},18" size="{clock_w},{t_h}" font="{f_meta};{m_size}" foregroundColor="{meta_c}" backgroundColor="{bg}" halign="left" valign="center" transparent="1" zPosition="3" />
-        <eLabel position="{pad},{div1_y}" size="{iw},1" backgroundColor="{divider}" zPosition="2" />
+        <eLabel position="0,0" size="{w},{bt}" backgroundColor="{border}" zPosition="2" />
+        <eLabel position="0,{h_b}" size="{w},{bt}" backgroundColor="{border}" zPosition="2" />
+        <eLabel position="0,0" size="{bt},{h}" backgroundColor="{border}" zPosition="2" />
+        <eLabel position="{w_r},0" size="{bt},{h}" backgroundColor="{border}" zPosition="2" />
+        <widget name="dhikr_title" position="{pad},{top_pad}" size="{title_w},{t_h}" font="{f_title};{t_size}" foregroundColor="{title_c}" backgroundColor="{bg}" halign="{align}" valign="center" transparent="1" zPosition="3" />
+        <widget name="dhikr_clock" position="{clock_x},{top_pad}" size="{clock_w},{t_h}" font="{f_meta};{m_size}" foregroundColor="{meta_c}" backgroundColor="{bg}" halign="left" valign="center" transparent="1" zPosition="3" />
+        <eLabel position="{pad},{div1_y}" size="{iw},2" backgroundColor="{divider}" zPosition="2" />
         <widget name="dhikr_body" position="{pad},{body_y}" size="{iw},{body_h}" font="{f_body};{b_size}" foregroundColor="{body_c}" backgroundColor="{bg}" halign="{align}" valign="center" transparent="1" zPosition="3" />
-        <eLabel position="{pad},{div2_y}" size="{iw},1" backgroundColor="{divider}" zPosition="2" />
+        <eLabel position="{pad},{div2_y}" size="{iw},2" backgroundColor="{divider}" zPosition="2" />
         <widget name="dhikr_meta" position="{pad},{footer_y}" size="{meta_w},{f_h}" font="{f_meta};{m_size}" foregroundColor="{meta_c}" backgroundColor="{bg}" halign="right" valign="center" transparent="1" zPosition="3" />
         <widget name="menu_hint" position="{hint_x},{footer_y}" size="{hint_w},{f_h}" font="{f_meta};{hint_size}" foregroundColor="{title_c}" backgroundColor="{bg}" halign="left" valign="center" transparent="1" zPosition="3" />
     </screen>
     """.format(
-        x=x, y=y, w=w, h=h, h_b=h - 3, w_r=w - 3,
-        bg=bg_argb, border=border, divider=divider,
-        title_c=title_c, body_c=body_c, meta_c=meta_c,
-        pad=pad, iw=iw,
+        x=x, y=y, w=w, h=h, bt=b_thick, h_b=max(0, h - b_thick), w_r=max(0, w - b_thick),
+        bg=c["bg"], border=c["border"], divider=c["divider"],
+        title_c=c["title"], body_c=c["body"], meta_c=c["meta"],
+        pad=pad, top_pad=top_pad, iw=iw,
         f_title=FONT_TITLE, f_body=FONT_BODY, f_meta=FONT_META,
-        title_w=int(iw * 0.72), clock_x=pad + int(iw * 0.74), clock_w=int(iw * 0.26),
-        t_size=t_size, b_size=b_size, m_size=m_size, hint_size=max(16, m_size - 2),
+        title_w=int(iw * 0.74), clock_x=pad + int(iw * 0.76), clock_w=int(iw * 0.24),
+        t_size=t_size, b_size=b_size, m_size=m_size, hint_size=hint_size,
         t_h=t_h, f_h=f_h, body_y=body_y, body_h=body_h, footer_y=footer_y,
-        div1_y=22 + t_h, div2_y=footer_y - 6,
+        div1_y=top_pad + t_h + 4, div2_y=max(0, footer_y - 8),
         meta_w=int(iw * 0.56), hint_x=pad + int(iw * 0.58), hint_w=int(iw * 0.42),
         align=align,
     )
 
 
-def _load_static_skin_screen(name):
-    try:
-        with io.open(SKIN_PATH, "r", encoding="utf-8") as handle:
-            content = handle.read()
-        marker = '<screen name="' + name + '"'
-        start = content.find(marker)
-        if start == -1:
-            return None
-        end = content.find("</screen>", start)
-        if end == -1:
-            return None
-        return content[start : end + len("</screen>")]
-    except Exception:
-        return None
+def build_dynamic_setup_skin():
+    dw, dh = _get_desktop_size()
+    c = _theme_colors()
+    sw = _scaled(1820, dw)
+    sh = _scaled(1100, dw)
+    sw = min(sw, max(640, desktop_limit(dw)))
+    sh = min(sh, max(480, desktop_limit(dh)))
+    px = _scaled(64, dw)
+    hdr_h = _scaled(112, dw)
+    cfg_y = hdr_h + _scaled(34, dw)
+    cfg_h = max(240, sh - cfg_y - _scaled(186, dw))
+    status_y = cfg_y + cfg_h + _scaled(14, dw)
+    div_y = status_y + _scaled(58, dw)
+    btn_y = div_y + _scaled(20, dw)
+    btn_h = _scaled(58, dw)
+    bar_h = _scaled(40, dw)
+    bar_w = max(8, _scaled(16, dw))
+    iw = max(400, sw - px * 2)
+    col_w = iw // 4
+    f_hdr = max(24, _scaled(42, dw))
+    f_meta = max(18, _scaled(28, dw))
+    f_btn = max(18, _scaled(30, dw))
+    item_h = max(36, _scaled(62, dw))
+
+    return """
+    <screen name="AdhkarSetup" position="center,center" size="{sw},{sh}" title="{title}" backgroundColor="{bg}">
+        <eLabel position="0,0" size="{sw},{hdr_h}" backgroundColor="{divider}" zPosition="1" />
+        <widget name="header_title" position="{px},{hp}" size="{htw},{hh}" font="Regular;{f_hdr}" foregroundColor="{title_c}" halign="right" valign="center" transparent="1" zPosition="2" />
+        <widget name="header_version" position="{px},{vp}" size="{vw},{vh}" font="Regular;{f_meta}" foregroundColor="{meta_c}" halign="left" valign="center" transparent="1" zPosition="2" />
+
+        <widget name="config" position="{px},{cfg_y}" size="{iw},{cfg_h}" itemHeight="{item_h}" enableWrapAround="1" scrollbarMode="showOnDemand" transparent="1" zPosition="2" />
+
+        <widget name="status_bar" position="{px},{status_y}" size="{iw},{sh_bar}" font="Regular;{f_meta}" foregroundColor="{meta_c}" halign="center" valign="center" transparent="1" zPosition="2" />
+
+        <eLabel position="{px},{div_y}" size="{iw},2" backgroundColor="{divider}" zPosition="1" />
+        <eLabel position="{b0x},{bbar_y}" size="{bar_w},{bar_h}" backgroundColor="#00d9534f" zPosition="2" />
+        <widget name="key_red" position="{k0x},{btn_y}" size="{kw},{btn_h}" font="Regular;{f_btn}" foregroundColor="{body_c}" halign="left" valign="center" transparent="1" zPosition="2" />
+
+        <eLabel position="{b1x},{bbar_y}" size="{bar_w},{bar_h}" backgroundColor="#002ea06a" zPosition="2" />
+        <widget name="key_green" position="{k1x},{btn_y}" size="{kw},{btn_h}" font="Regular;{f_btn}" foregroundColor="{body_c}" halign="left" valign="center" transparent="1" zPosition="2" />
+
+        <eLabel position="{b2x},{bbar_y}" size="{bar_w},{bar_h}" backgroundColor="#00e0b248" zPosition="2" />
+        <widget name="key_yellow" position="{k2x},{btn_y}" size="{kw},{btn_h}" font="Regular;{f_btn}" foregroundColor="{body_c}" halign="left" valign="center" transparent="1" zPosition="2" />
+
+        <eLabel position="{b3x},{bbar_y}" size="{bar_w},{bar_h}" backgroundColor="#004a90d9" zPosition="2" />
+        <widget name="key_blue" position="{k3x},{btn_y}" size="{kw},{btn_h}" font="Regular;{f_btn}" foregroundColor="{body_c}" halign="left" valign="center" transparent="1" zPosition="2" />
+    </screen>
+    """.format(
+        sw=sw, sh=sh, title=PLUGIN_NAME, bg=c["setup_bg"], divider=c["divider"],
+        title_c=c["title"], meta_c=c["meta"], body_c=c["body"],
+        px=px, hdr_h=hdr_h, hp=_scaled(22, dw), htw=int(iw * 0.72), hh=_scaled(68, dw),
+        vp=_scaled(32, dw), vw=int(iw * 0.28), vh=_scaled(48, dw),
+        cfg_y=cfg_y, iw=iw, cfg_h=cfg_h, item_h=item_h,
+        status_y=status_y, sh_bar=_scaled(50, dw), div_y=div_y,
+        b0x=px, b1x=px + col_w, b2x=px + col_w * 2, b3x=px + col_w * 3,
+        bbar_y=btn_y + max(2, (btn_h - bar_h) // 2), bar_w=bar_w, bar_h=bar_h,
+        k0x=px + bar_w + 12, k1x=px + col_w + bar_w + 12,
+        k2x=px + col_w * 2 + bar_w + 12, k3x=px + col_w * 3 + bar_w + 12,
+        kw=max(100, col_w - bar_w - 20), btn_y=btn_y, btn_h=btn_h,
+        f_hdr=f_hdr, f_meta=f_meta, f_btn=f_btn,
+    )
+
+
+def build_dynamic_browser_skin():
+    dw, dh = _get_desktop_size()
+    c = _theme_colors()
+    sw = min(_scaled(1820, dw), desktop_limit(dw))
+    sh = min(_scaled(1020, dw), desktop_limit(dh))
+    px = _scaled(64, dw)
+    hdr_h = _scaled(106, dw)
+    iw = max(400, sw - px * 2)
+    f_hdr = max(24, _scaled(42, dw))
+    f_title = max(26, _scaled(46, dw))
+    f_body = max(28, _scaled(int(config.plugins.adhkar.body_font_size.value) + 4, dw))
+    f_meta = max(18, _scaled(30, dw))
+    title_y = hdr_h + _scaled(42, dw)
+    body_y = title_y + _scaled(96, dw)
+    body_h = max(180, sh - body_y - _scaled(210, dw))
+    ref_y = body_y + body_h + _scaled(24, dw)
+    div_y = ref_y + _scaled(76, dw)
+    hint_y = div_y + _scaled(20, dw)
+
+    return """
+    <screen name="AdhkarBrowserScreen" position="center,center" size="{sw},{sh}" title="{title}" backgroundColor="{bg}">
+        <eLabel position="0,0" size="{sw},{hdr_h}" backgroundColor="{divider}" zPosition="1" />
+        <widget name="cat_title" position="{px},{hp}" size="{tw},{hh}" font="Regular;{f_hdr}" foregroundColor="{title_c}" halign="right" valign="center" transparent="1" zPosition="2" />
+        <widget name="counter" position="{px},{cp}" size="{cw},{ch}" font="Regular;{f_meta}" foregroundColor="{meta_c}" halign="left" valign="center" transparent="1" zPosition="2" />
+
+        <widget name="dhikr_title" position="{px},{title_y}" size="{iw},{th}" font="Regular;{f_title}" foregroundColor="{accent}" halign="center" valign="center" transparent="1" zPosition="2" />
+        <widget name="dhikr_text" position="{px},{body_y}" size="{iw},{body_h}" font="{f_body_name};{f_body}" foregroundColor="{body_c}" halign="center" valign="center" transparent="1" zPosition="2" />
+        <widget name="dhikr_ref" position="{px},{ref_y}" size="{iw},{rh}" font="Regular;{f_meta}" foregroundColor="{meta_c}" halign="center" valign="center" transparent="1" zPosition="2" />
+
+        <eLabel position="{px},{div_y}" size="{iw},2" backgroundColor="{divider}" zPosition="1" />
+        <widget name="nav_hint" position="{px},{hint_y}" size="{iw},{hh_bot}" font="Regular;{f_meta}" foregroundColor="{title_c}" halign="center" valign="center" transparent="1" zPosition="2" />
+    </screen>
+    """.format(
+        sw=sw, sh=sh, title=PLUGIN_NAME, bg=c["setup_bg"], divider=c["divider"],
+        title_c=c["title"], meta_c=c["meta"], body_c=c["body"], accent=c["accent"],
+        px=px, hdr_h=hdr_h, hp=_scaled(20, dw), tw=int(iw * 0.72), hh=_scaled(64, dw),
+        cp=_scaled(28, dw), cw=int(iw * 0.28), ch=_scaled(48, dw),
+        title_y=title_y, iw=iw, th=_scaled(76, dw),
+        body_y=body_y, body_h=body_h, ref_y=ref_y, rh=_scaled(60, dw),
+        div_y=div_y, hint_y=hint_y, hh_bot=_scaled(58, dw),
+        f_hdr=f_hdr, f_title=f_title, f_body=f_body, f_body_name=FONT_BODY, f_meta=f_meta,
+    )
+
+
+def desktop_limit(total):
+    return max(320, int(total) - 60)
 
 
 class AdhkarOverlay(Screen):
-    """Full HD on-screen Adhkar overlay with MENU button bound to settings."""
+    """WQHD / FHD adaptive on-screen Adhkar overlay with MENU key bound to settings."""
 
     def __init__(self, session, category="morning", items=None, auto_close=True):
         self.skin = build_dynamic_overlay_skin()
@@ -303,6 +479,7 @@ class AdhkarOverlay(Screen):
         self.auto_close = auto_close
         self.shown_count = 0
         self.max_cycle = int(config.plugins.adhkar.cycle_count.value)
+        self._active_updater = None
 
         self["dhikr_title"] = Label("")
         self["dhikr_clock"] = Label("")
@@ -340,41 +517,44 @@ class AdhkarOverlay(Screen):
 
     def _category_label(self):
         if self.category == "morning":
-            return "أذكار الصباح"
+            return "أَذْكَارُ الصَّبَاحِ"
         if self.category == "evening":
-            return "أذكار المساء"
-        return "أذكار متفرقة"
+            return "أَذْكَارُ الْمَسَاءِ"
+        return "أَذْكَارٌ مُتَفَرِّقَةٌ"
 
     def _render_current(self):
-        if not self.items:
-            self["dhikr_title"].setText(shape_ar(PLUGIN_NAME))
-            self["dhikr_body"].setText(shape_ar("لا توجد أذكار مفعلة في هذا القسم."))
-            self["dhikr_meta"].setText("")
-            self["dhikr_clock"].setText("")
-            self["menu_hint"].setText(shape_ar("MENU للإعدادات"))
-            return
+        try:
+            if not self.items:
+                self["dhikr_title"].setText(shape_ar(PLUGIN_NAME))
+                self["dhikr_body"].setText(shape_ar("لا توجد أذكار مفعلة في هذا القسم."))
+                self["dhikr_meta"].setText("")
+                self["dhikr_clock"].setText("")
+                self["menu_hint"].setText(shape_ar("MENU: الإعدادات"))
+                return
 
-        item = self.items[self.index % len(self.items)]
-        title_line = self._category_label() + " · " + item.get("title", "")
-        self["dhikr_title"].setText(shape_ar(title_line))
-        self["dhikr_body"].setText(shape_ar(item.get("text", "")))
+            item = self.items[self.index % len(self.items)]
+            title_line = self._category_label() + " · " + item.get("title", "")
+            self["dhikr_title"].setText(shape_ar(title_line, is_dhikr=True))
+            self["dhikr_body"].setText(shape_ar(item.get("text", ""), is_dhikr=True))
 
-        meta_parts = []
-        if config.plugins.adhkar.show_source.value and item.get("reference"):
-            meta_parts.append(item.get("reference"))
-        if config.plugins.adhkar.show_repeat.value:
-            meta_parts.append("التكرار: " + str(item.get("repeat", 1)))
-        self["dhikr_meta"].setText(shape_ar("  ·  ".join(meta_parts)))
+            meta_parts = []
+            if config.plugins.adhkar.show_source.value and item.get("reference"):
+                meta_parts.append(item.get("reference"))
+            if config.plugins.adhkar.show_repeat.value:
+                meta_parts.append("التكرار: " + str(item.get("repeat", 1)))
+            self["dhikr_meta"].setText(shape_ar("  ·  ".join(meta_parts), is_dhikr=True))
 
-        if config.plugins.adhkar.show_clock.value:
-            self["dhikr_clock"].setText(datetime.now().strftime("%H:%M"))
-        else:
-            self["dhikr_clock"].setText("")
+            if config.plugins.adhkar.show_clock.value:
+                self["dhikr_clock"].setText(datetime.now().strftime("%H:%M"))
+            else:
+                self["dhikr_clock"].setText("")
 
-        if config.plugins.adhkar.show_menu_hint.value:
-            self["menu_hint"].setText(shape_ar("MENU: الإعدادات  ·  الأخضر: تحديث"))
-        else:
-            self["menu_hint"].setText("")
+            if config.plugins.adhkar.show_menu_hint.value:
+                self["menu_hint"].setText(shape_ar("MENU: الإعدادات  ·  الأخضر: تحديث"))
+            else:
+                self["menu_hint"].setText("")
+        except Exception as exc:
+            _log_error("AdhkarOverlay._render_current", exc)
 
     def _on_timer_tick(self):
         self.shown_count += 1
@@ -405,27 +585,38 @@ class AdhkarOverlay(Screen):
 
     def open_settings(self):
         self.cycle_timer.stop()
-        self.session.openWithCallback(self._after_settings, AdhkarSetup)
+        try:
+            self.session.openWithCallback(self._after_settings, AdhkarSetup)
+        except Exception as exc:
+            _log_error("AdhkarOverlay.open_settings", exc)
+            self.session.open(MessageBox, shape_ar("تعذر فتح الإعدادات."), MessageBox.TYPE_ERROR, timeout=5)
 
     def _after_settings(self, result=None):
-        self.close()
+        try:
+            self.close()
+        except Exception:
+            pass
 
     def open_browser(self):
         self.cycle_timer.stop()
-        self.session.open(AdhkarBrowserScreen, category=self.category)
+        try:
+            self.session.open(AdhkarBrowserScreen, category=self.category)
+        except Exception as exc:
+            _log_error("AdhkarOverlay.open_browser", exc)
 
     def check_update(self):
-        updater = AdhkarAutoUpdater(self.session, update_url=config.plugins.adhkar.update_url.value, silent=False)
-        updater.start_check()
+        try:
+            self._active_updater = AdhkarAutoUpdater(self.session, silent=False)
+            self._active_updater.start_check()
+        except Exception as exc:
+            _log_error("AdhkarOverlay.check_update", exc)
 
 
 class AdhkarBrowserScreen(Screen):
-    """Full-screen browser for morning, evening, and periodic Adhkar."""
+    """Full-screen WQHD / FHD browser for morning, evening, and periodic Adhkar."""
 
     def __init__(self, session, category="morning"):
-        loaded_skin = _load_static_skin_screen("AdhkarBrowserScreen")
-        if loaded_skin:
-            self.skin = loaded_skin
+        self.skin = build_dynamic_browser_skin()
         Screen.__init__(self, session)
         self.data = load_adhkar_data()
         self.category = category
@@ -457,22 +648,29 @@ class AdhkarBrowserScreen(Screen):
         return self.data.get(self.category) or []
 
     def _refresh(self):
-        cat_names = {"morning": "أذكار الصباح", "evening": "أذكار المساء", "periodic": "أذكار متفرقة"}
-        self["cat_title"].setText(shape_ar(cat_names.get(self.category, "الأذكار")))
-        items = self._items()
-        if not items:
-            self["counter"].setText("0 / 0")
-            self["dhikr_title"].setText("")
-            self["dhikr_text"].setText(shape_ar("لا توجد أذكار في هذا القسم."))
-            self["dhikr_ref"].setText("")
-            return
-        self.index = self.index % len(items)
-        item = items[self.index]
-        self["counter"].setText("{0} / {1}".format(self.index + 1, len(items)))
-        self["dhikr_title"].setText(shape_ar(item.get("title", "")))
-        self["dhikr_text"].setText(shape_ar(item.get("text", "")))
-        ref_line = item.get("reference", "") + "  ·  التكرار: " + str(item.get("repeat", 1))
-        self["dhikr_ref"].setText(shape_ar(ref_line))
+        try:
+            cat_names = {
+                "morning": "أَذْكَارُ الصَّبَاحِ",
+                "evening": "أَذْكَارُ الْمَسَاءِ",
+                "periodic": "أَذْكَارٌ مُتَفَرِّقَةٌ",
+            }
+            self["cat_title"].setText(shape_ar(cat_names.get(self.category, "الأذكار"), is_dhikr=True))
+            items = self._items()
+            if not items:
+                self["counter"].setText("0 / 0")
+                self["dhikr_title"].setText("")
+                self["dhikr_text"].setText(shape_ar("لا توجد أذكار في هذا القسم."))
+                self["dhikr_ref"].setText("")
+                return
+            self.index = self.index % len(items)
+            item = items[self.index]
+            self["counter"].setText("{0} / {1}".format(self.index + 1, len(items)))
+            self["dhikr_title"].setText(shape_ar(item.get("title", ""), is_dhikr=True))
+            self["dhikr_text"].setText(shape_ar(item.get("text", ""), is_dhikr=True))
+            ref_line = item.get("reference", "") + "  ·  التكرار: " + str(item.get("repeat", 1))
+            self["dhikr_ref"].setText(shape_ar(ref_line, is_dhikr=True))
+        except Exception as exc:
+            _log_error("AdhkarBrowserScreen._refresh", exc)
 
     def next_item(self):
         items = self._items()
@@ -493,36 +691,74 @@ class AdhkarBrowserScreen(Screen):
         self._refresh()
 
     def open_setup(self):
-        self.session.open(AdhkarSetup)
+        try:
+            self.session.open(AdhkarSetup)
+        except Exception as exc:
+            _log_error("AdhkarBrowserScreen.open_setup", exc)
 
 
 class AdhkarSetup(ConfigListScreen, Screen):
-    """Full HD Settings Screen opened with the MENU button (crash-safe static list)."""
+    """WQHD / FHD Settings Screen (100% crash-safe, zero ConfigClock/ConfigText/URL exposure)."""
 
     def __init__(self, session):
-        loaded_skin = _load_static_skin_screen("AdhkarSetup")
-        if loaded_skin:
-            self.skin = loaded_skin
+        self.skin = build_dynamic_setup_skin()
         Screen.__init__(self, session)
         self.setup_title = PLUGIN_NAME
         self.cfg = config.plugins.adhkar
         self._active_updater = None
-        self.list = self._build_entries()
+
+        dw, dh = _get_desktop_size()
+        res_tag = "WQHD" if dw >= 2400 else ("FHD" if dw >= 1800 else "HD")
+
+        self.list = [
+            getConfigListEntry(shape_ar("تفعيل تنبيه أذكار الصباح"), self.cfg.enable_morning),
+            getConfigListEntry(shape_ar("ساعة أذكار الصباح (0-23)"), self.cfg.morning_hour),
+            getConfigListEntry(shape_ar("دقيقة أذكار الصباح (0-59)"), self.cfg.morning_minute),
+            getConfigListEntry(shape_ar("تفعيل تنبيه أذكار المساء"), self.cfg.enable_evening),
+            getConfigListEntry(shape_ar("ساعة أذكار المساء (0-23)"), self.cfg.evening_hour),
+            getConfigListEntry(shape_ar("دقيقة أذكار المساء (0-59)"), self.cfg.evening_minute),
+            getConfigListEntry(shape_ar("تفعيل الذكر الدوري التلقائي"), self.cfg.enable_periodic),
+            getConfigListEntry(shape_ar("الفترة بين الأذكار الدورية (دقيقة)"), self.cfg.periodic_interval),
+            getConfigListEntry(shape_ar("مدة عرض كل ذكر (ثانية)"), self.cfg.display_duration),
+            getConfigListEntry(shape_ar("عدد الأذكار في كل تنبيه"), self.cfg.cycle_count),
+            getConfigListEntry(shape_ar("مكان ظهور الأذكار على الشاشة"), self.cfg.position_preset),
+            getConfigListEntry(shape_ar("إحداثي X للموضع المخصص"), self.cfg.pos_x),
+            getConfigListEntry(shape_ar("إحداثي Y للموضع المخصص"), self.cfg.pos_y),
+            getConfigListEntry(shape_ar("عرض نافذة الذكر (بكسل)"), self.cfg.box_width),
+            getConfigListEntry(shape_ar("ارتفاع نافذة الذكر (بكسل)"), self.cfg.box_height),
+            getConfigListEntry(shape_ar("حجم خط العنوان"), self.cfg.title_font_size),
+            getConfigListEntry(shape_ar("حجم خط نص الذكر"), self.cfg.body_font_size),
+            getConfigListEntry(shape_ar("حجم خط المصدر والساعة"), self.cfg.meta_font_size),
+            getConfigListEntry(shape_ar("شفافية الخلفية (%)"), self.cfg.opacity),
+            getConfigListEntry(shape_ar("سمة التصميم"), self.cfg.theme),
+            getConfigListEntry(shape_ar("محاذاة النص العربي"), self.cfg.text_align),
+            getConfigListEntry(shape_ar("إظهار التشكيل (الحركات فوق وتحت الكلمات)"), self.cfg.show_tashkeel),
+            getConfigListEntry(shape_ar("معالجة ربط الحروف العربية"), self.cfg.use_reshaper),
+            getConfigListEntry(shape_ar("إظهار الساعة داخل شاشة الذكر"), self.cfg.show_clock),
+            getConfigListEntry(shape_ar("إظهار عدد التكرار"), self.cfg.show_repeat),
+            getConfigListEntry(shape_ar("إظهار المصدر"), self.cfg.show_source),
+            getConfigListEntry(shape_ar("إظهار تلميح زر MENU"), self.cfg.show_menu_hint),
+            getConfigListEntry(shape_ar("فحص التحديث تلقائياً عند التشغيل"), self.cfg.auto_update_check),
+        ]
+
+        self.onChangedEntry = []
         ConfigListScreen.__init__(self, self.list, session=session)
 
-        self["header_title"] = Label(shape_ar(PLUGIN_NAME + " — إعدادات البلوجن"))
-        self["header_version"] = Label("v" + PLUGIN_VERSION + " · Full HD")
+        self["header_title"] = Label(shape_ar(PLUGIN_NAME + " — الإعدادات"))
+        self["header_version"] = Label("v" + PLUGIN_VERSION + " · " + res_tag)
         self["status_bar"] = Label(shape_ar("الأخضر: حفظ · الأصفر: معاينة · الأزرق: تحديث تلقائي · MENU: الأذكار"))
         self["key_red"] = Label(shape_ar("إلغاء"))
         self["key_green"] = Label(shape_ar("حفظ"))
         self["key_yellow"] = Label(shape_ar("معاينة فورية"))
         self["key_blue"] = Label(shape_ar("تحديث تلقائي"))
 
-        # Use priority -1 so ConfigListScreen receives Left/Right/Up/Down/OK cleanly
-        self["actions"] = ActionMap(
+        # Explicit SetupActions + ColorActions + MenuActions so EGAMI/OpenATV/OpenPLi handle OK/Save/Cancel/Arrows cleanly
+        self["adhkarSetupActions"] = ActionMap(
             ["SetupActions", "ColorActions", "MenuActions"],
             {
                 "cancel": self.close_without_save,
+                "save": self.save_settings,
+                "ok": self.key_ok_safe,
                 "red": self.close_without_save,
                 "green": self.save_settings,
                 "yellow": self.preview_overlay,
@@ -532,95 +768,125 @@ class AdhkarSetup(ConfigListScreen, Screen):
             -1,
         )
 
-    def _build_entries(self):
-        return [
-            getConfigListEntry(shape_ar("تفعيل تنبيه أذكار الصباح"), self.cfg.enable_morning),
-            getConfigListEntry(shape_ar("وقت تنبيه أذكار الصباح"), self.cfg.morning_time),
-            getConfigListEntry(shape_ar("تفعيل تنبيه أذكار المساء"), self.cfg.enable_evening),
-            getConfigListEntry(shape_ar("وقت تنبيه أذكار المساء"), self.cfg.evening_time),
-            getConfigListEntry(shape_ar("تفعيل الذكر الدوري التلقائي"), self.cfg.enable_periodic),
-            getConfigListEntry(shape_ar("الفترة بين الأذكار الدورية (دقيقة)"), self.cfg.periodic_interval),
-            getConfigListEntry(shape_ar("مدة عرض كل ذكر (ثانية)"), self.cfg.display_duration),
-            getConfigListEntry(shape_ar("عدد الأذكار في كل تنبيه"), self.cfg.cycle_count),
-            getConfigListEntry(shape_ar("مكان ظهور الأذكار على الشاشة"), self.cfg.position_preset),
-            getConfigListEntry(shape_ar("إحداثي X للموضع المخصص (0-1400)"), self.cfg.pos_x),
-            getConfigListEntry(shape_ar("إحداثي Y للموضع المخصص (0-900)"), self.cfg.pos_y),
-            getConfigListEntry(shape_ar("عرض نافذة الذكر (بكسل)"), self.cfg.box_width),
-            getConfigListEntry(shape_ar("ارتفاع نافذة الذكر (بكسل)"), self.cfg.box_height),
-            getConfigListEntry(shape_ar("حجم خط العنوان"), self.cfg.title_font_size),
-            getConfigListEntry(shape_ar("حجم خط نص الذكر"), self.cfg.body_font_size),
-            getConfigListEntry(shape_ar("حجم خط المصدر والساعة"), self.cfg.meta_font_size),
-            getConfigListEntry(shape_ar("شفافية الخلفية (%)"), self.cfg.opacity),
-            getConfigListEntry(shape_ar("سمة التصميم (Full HD Skin)"), self.cfg.theme),
-            getConfigListEntry(shape_ar("محاذاة النص العربي"), self.cfg.text_align),
-            getConfigListEntry(shape_ar("معالجة ربط الحروف العربية"), self.cfg.use_reshaper),
-            getConfigListEntry(shape_ar("إظهار الساعة داخل شاشة الذكر"), self.cfg.show_clock),
-            getConfigListEntry(shape_ar("إظهار عدد التكرار"), self.cfg.show_repeat),
-            getConfigListEntry(shape_ar("إظهار المصدر"), self.cfg.show_source),
-            getConfigListEntry(shape_ar("إظهار تلميح زر MENU"), self.cfg.show_menu_hint),
-            getConfigListEntry(shape_ar("فحص التحديث تلقائياً عند التشغيل"), self.cfg.auto_update_check),
-            getConfigListEntry(shape_ar("رابط التحديث التلقائي (GitHub)"), self.cfg.update_url),
-        ]
-
-    def _save_entries(self):
-        for entry in self.list:
+    def changedEntry(self):
+        for cb in self.onChangedEntry:
             try:
-                if len(entry) > 1 and hasattr(entry[1], "save"):
-                    entry[1].save()
+                cb()
             except Exception:
                 pass
+
+    def getCurrentEntry(self):
+        try:
+            current = self["config"].getCurrent()
+            return current[0] if current else ""
+        except Exception:
+            return ""
+
+    def getCurrentValue(self):
+        try:
+            current = self["config"].getCurrent()
+            return str(current[1].getText()) if current and len(current) > 1 else ""
+        except Exception:
+            return ""
+
+    def key_ok_safe(self):
+        try:
+            if hasattr(self, "keyOK"):
+                self.keyOK()
+                return
+            current = self["config"].getCurrent()
+            if current and len(current) > 1 and hasattr(current[1], "toggle"):
+                current[1].toggle()
+                self["config"].invalidateCurrent()
+        except Exception as exc:
+            _log_error("AdhkarSetup.key_ok_safe", exc)
+
+    def keySave(self):
+        self.save_settings()
+
+    def keyCancel(self):
+        self.close_without_save()
+
+    def _save_all_safe(self):
+        saved_ok = True
+        for entry in self.list:
+            try:
+                if entry and len(entry) > 1 and hasattr(entry[1], "save"):
+                    entry[1].save()
+            except Exception as exc:
+                saved_ok = False
+                _log_error("AdhkarSetup._save_all_safe.item", exc)
         try:
             configfile.save()
-        except Exception:
-            pass
-
-    def _after_save_msg(self, _res=None):
-        self.close(True)
+        except Exception as exc:
+            saved_ok = False
+            _log_error("AdhkarSetup._save_all_safe.configfile", exc)
+        return saved_ok
 
     def save_settings(self):
-        self._save_entries()
-        self.session.openWithCallback(
-            self._after_save_msg,
-            MessageBox,
-            shape_ar("تم حفظ إعدادات بلوجن " + PLUGIN_NAME + " بنجاح."),
-            MessageBox.TYPE_INFO,
-            timeout=3,
-        )
+        try:
+            ok = self._save_all_safe()
+            msg = "تم حفظ الإعدادات بنجاح." if ok else "تم الحفظ مع وجود ملاحظة في السجل."
+            self.session.openWithCallback(
+                self._after_msg_close,
+                MessageBox,
+                shape_ar(msg),
+                MessageBox.TYPE_INFO,
+                timeout=2,
+            )
+        except Exception as exc:
+            _log_error("AdhkarSetup.save_settings", exc)
+            try:
+                self.close(False)
+            except Exception:
+                pass
+
+    def _after_msg_close(self, _res=None):
+        try:
+            self.close(True)
+        except Exception:
+            pass
 
     def close_without_save(self):
         for entry in self.list:
             try:
-                if len(entry) > 1 and hasattr(entry[1], "cancel"):
+                if entry and len(entry) > 1 and hasattr(entry[1], "cancel"):
                     entry[1].cancel()
             except Exception:
                 pass
-        self.close(False)
+        try:
+            self.close(False)
+        except Exception:
+            pass
 
     def preview_overlay(self):
-        self._save_entries()
+        self._save_all_safe()
         try:
             hour = datetime.now().hour
             cat = "morning" if 4 <= hour < 14 else "evening"
             self.session.open(AdhkarOverlay, category=cat, auto_close=False)
         except Exception as exc:
+            _log_error("AdhkarSetup.preview_overlay", exc)
             self.session.open(
                 MessageBox,
-                shape_ar("تعذر فتح المعاينة: ") + str(exc),
+                shape_ar("تعذر فتح المعاينة الفورية."),
                 MessageBox.TYPE_ERROR,
-                timeout=6,
+                timeout=4,
             )
 
     def open_browser(self):
-        self.session.open(AdhkarBrowserScreen, category="morning")
+        try:
+            self.session.open(AdhkarBrowserScreen, category="morning")
+        except Exception as exc:
+            _log_error("AdhkarSetup.open_browser", exc)
 
     def check_update_now(self):
-        self._save_entries()
-        self._active_updater = AdhkarAutoUpdater(
-            self.session,
-            update_url=self.cfg.update_url.value,
-            silent=False,
-        )
-        self._active_updater.start_check()
+        self._save_all_safe()
+        try:
+            self._active_updater = AdhkarAutoUpdater(self.session, silent=False)
+            self._active_updater.start_check()
+        except Exception as exc:
+            _log_error("AdhkarSetup.check_update_now", exc)
 
 
 class AdhkarScheduler(object):
@@ -639,11 +905,7 @@ class AdhkarScheduler(object):
         self.timer.start(30000, False)
 
         if config.plugins.adhkar.auto_update_check.value:
-            self.boot_updater = AdhkarAutoUpdater(
-                session,
-                update_url=config.plugins.adhkar.update_url.value,
-                silent=True,
-            )
+            self.boot_updater = AdhkarAutoUpdater(session, silent=True)
             self.boot_timer = eTimer()
             try:
                 self._boot_conn = self.boot_timer.timeout.connect(self.boot_updater.start_check)
@@ -651,44 +913,45 @@ class AdhkarScheduler(object):
                 self.boot_timer.callback.append(self.boot_updater.start_check)
             self.boot_timer.start(45000, True)
 
-    def _clock_matches(self, cfg_clock, now):
-        val = cfg_clock.value
-        return len(val) >= 2 and val[0] == now.hour and val[1] == now.minute
-
     def _tick(self):
-        now = datetime.now()
-        today = now.strftime("%Y-%m-%d")
-
         try:
-            current = self.session.current_dialog
-            if isinstance(current, (AdhkarOverlay, AdhkarSetup, AdhkarBrowserScreen)):
+            now = datetime.now()
+            today = now.strftime("%Y-%m-%d")
+
+            try:
+                current = self.session.current_dialog
+                if isinstance(current, (AdhkarOverlay, AdhkarSetup, AdhkarBrowserScreen)):
+                    return
+            except Exception:
+                pass
+
+            if (
+                config.plugins.adhkar.enable_morning.value
+                and self.last_morning_date != today
+                and now.hour == int(config.plugins.adhkar.morning_hour.value)
+                and now.minute == int(config.plugins.adhkar.morning_minute.value)
+            ):
+                self.last_morning_date = today
+                self.session.open(AdhkarOverlay, category="morning", auto_close=True)
                 return
-        except Exception:
-            pass
 
-        if (
-            config.plugins.adhkar.enable_morning.value
-            and self.last_morning_date != today
-            and self._clock_matches(config.plugins.adhkar.morning_time, now)
-        ):
-            self.last_morning_date = today
-            self.session.open(AdhkarOverlay, category="morning", auto_close=True)
-            return
+            if (
+                config.plugins.adhkar.enable_evening.value
+                and self.last_evening_date != today
+                and now.hour == int(config.plugins.adhkar.evening_hour.value)
+                and now.minute == int(config.plugins.adhkar.evening_minute.value)
+            ):
+                self.last_evening_date = today
+                self.session.open(AdhkarOverlay, category="evening", auto_close=True)
+                return
 
-        if (
-            config.plugins.adhkar.enable_evening.value
-            and self.last_evening_date != today
-            and self._clock_matches(config.plugins.adhkar.evening_time, now)
-        ):
-            self.last_evening_date = today
-            self.session.open(AdhkarOverlay, category="evening", auto_close=True)
-            return
-
-        if config.plugins.adhkar.enable_periodic.value:
-            interval_sec = int(config.plugins.adhkar.periodic_interval.value) * 60
-            if time.time() - self.last_periodic_ts >= interval_sec:
-                self.last_periodic_ts = time.time()
-                self.session.open(AdhkarOverlay, category="periodic", auto_close=True)
+            if config.plugins.adhkar.enable_periodic.value:
+                interval_sec = int(config.plugins.adhkar.periodic_interval.value) * 60
+                if time.time() - self.last_periodic_ts >= interval_sec:
+                    self.last_periodic_ts = time.time()
+                    self.session.open(AdhkarOverlay, category="periodic", auto_close=True)
+        except Exception as exc:
+            _log_error("AdhkarScheduler._tick", exc)
 
 
 _scheduler_instance = None
@@ -697,31 +960,42 @@ _scheduler_instance = None
 def autostart(reason, **kwargs):
     global _scheduler_instance
     if reason == 0 and "session" in kwargs and _scheduler_instance is None:
-        _scheduler_instance = AdhkarScheduler(kwargs["session"])
+        try:
+            _scheduler_instance = AdhkarScheduler(kwargs["session"])
+        except Exception as exc:
+            _log_error("autostart", exc)
 
 
 def main(session, **kwargs):
-    hour = datetime.now().hour
-    default_cat = "morning" if 4 <= hour < 14 else "evening"
-    session.open(AdhkarOverlay, category=default_cat, auto_close=False)
+    try:
+        hour = datetime.now().hour
+        default_cat = "morning" if 4 <= hour < 14 else "evening"
+        session.open(AdhkarOverlay, category=default_cat, auto_close=False)
+    except Exception as exc:
+        _log_error("main", exc)
+        session.open(MessageBox, shape_ar("حدث خطأ أثناء فتح البلوجن."), MessageBox.TYPE_ERROR, timeout=5)
 
 
 def main_settings(session, **kwargs):
-    session.open(AdhkarSetup)
+    try:
+        session.open(AdhkarSetup)
+    except Exception as exc:
+        _log_error("main_settings", exc)
+        session.open(MessageBox, shape_ar("حدث خطأ أثناء فتح الإعدادات."), MessageBox.TYPE_ERROR, timeout=5)
 
 
 def Plugins(**kwargs):
     return [
         PluginDescriptor(
             name=PLUGIN_NAME,
-            description="أذكار الصباح والمساء على شاشة Full HD مع زر MENU للإعدادات والتحديث التلقائي",
+            description="أذكار الصباح والمساء بدقة WQHD / Full HD مع التشكيل الكامل وزر MENU للإعدادات",
             where=[PluginDescriptor.WHERE_PLUGINMENU, PluginDescriptor.WHERE_EXTENSIONSMENU],
             icon="plugin.png",
             fnc=main,
         ),
         PluginDescriptor(
             name=PLUGIN_NAME + " (إعدادات)",
-            description="ضبط أوقات التنبيهات، حجم الخطوط، أماكن العرض والتحديث التلقائي",
+            description="ضبط أوقات التنبيهات وحجم الخطوط ومكان العرض والتحديث التلقائي",
             where=PluginDescriptor.WHERE_MENU,
             icon="plugin.png",
             fnc=lambda menuid, **kw: [(PLUGIN_NAME, main_settings, "adhkar_setup", 46)] if menuid == "mainmenu" else [],

@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<skin>
+    <!-- Native WQHD (2560x1440) Skin for Adhkar-mizou1984 -->
+    <!-- Theme: زمردي ذهبي (emerald-gold) -->
+
+    <!-- Main WQHD Floating Adhkar Overlay -->
+    <screen name="AdhkarOverlay" position="400,986" size="1760,380" flags="wfNoBorder" backgroundColor="#1f0c1f1a" zPosition="99">
+        <eLabel position="0,0" size="1760,4" backgroundColor="#00c8a25a" zPosition="2" />
+        <eLabel position="0,376" size="1760,4" backgroundColor="#00c8a25a" zPosition="2" />
+        <eLabel position="0,0" size="4,380" backgroundColor="#00c8a25a" zPosition="2" />
+        <eLabel position="1756,0" size="4,380" backgroundColor="#00c8a25a" zPosition="2" />
+
+        <widget name="dhikr_title" position="52,24" size="1225,66" font="Regular;44" foregroundColor="#00e3c47d" backgroundColor="#1f0c1f1a" halign="center" valign="center" transparent="1" zPosition="3" />
+        <widget name="dhikr_clock" position="1311,24" size="397,66" font="Regular;28" foregroundColor="#00b4c9c0" backgroundColor="#1f0c1f1a" halign="left" valign="center" transparent="1" zPosition="3" />
+
+        <eLabel position="52,94" size="1656,2" backgroundColor="#002c5448" zPosition="2" />
+
+        <widget name="dhikr_body" position="52,110" size="1656,196" font="Regular;50" foregroundColor="#00f6f2e8" backgroundColor="#1f0c1f1a" halign="center" valign="center" transparent="1" zPosition="3" />
+
+        <eLabel position="52,304" size="1656,2" backgroundColor="#002c5448" zPosition="2" />
+        <widget name="dhikr_meta" position="52,312" size="927,52" font="Regular;28" foregroundColor="#00b4c9c0" backgroundColor="#1f0c1f1a" halign="right" valign="center" transparent="1" zPosition="3" />
+        <widget name="menu_hint" position="1012,312" size="696,52" font="Regular;26" foregroundColor="#00e3c47d" backgroundColor="#1f0c1f1a" halign="left" valign="center" transparent="1" zPosition="3" />
+    </screen>
+
+    <!-- Native WQHD Settings Screen (Opened via MENU key) -->
+    <screen name="AdhkarSetup" position="center,center" size="1820,1100" title="Adhkar-mizou1984 - الإعدادات" backgroundColor="#0f0c1f1a">
+        <eLabel position="0,0" size="1820,116" backgroundColor="#002c5448" zPosition="1" />
+        <widget name="header_title" position="64,24" size="1320,68" font="Regular;44" foregroundColor="#00e3c47d" halign="right" valign="center" transparent="1" zPosition="2" />
+        <widget name="header_version" position="64,34" size="340,48" font="Regular;30" foregroundColor="#00b4c9c0" halign="left" valign="center" transparent="1" zPosition="2" />
+
+        <widget name="config" position="64,152" size="1692,740" itemHeight="64" enableWrapAround="1" scrollbarMode="showOnDemand" transparent="1" zPosition="2" />
+
+        <widget name="status_bar" position="64,912" size="1692,52" font="Regular;28" foregroundColor="#00b4c9c0" halign="center" valign="center" transparent="1" zPosition="2" />
+
+        <eLabel position="64,984" size="1692,2" backgroundColor="#002c5448" zPosition="1" />
+        <eLabel position="80,1016" size="18,44" backgroundColor="#00d9534f" zPosition="2" />
+        <widget name="key_red" position="112,1008" size="340,60" font="Regular;32" foregroundColor="#00f6f2e8" halign="left" valign="center" transparent="1" zPosition="2" />
+
+        <eLabel position="488,1016" size="18,44" backgroundColor="#002ea06a" zPosition="2" />
+        <widget name="key_green" position="520,1008" size="360,60" font="Regular;32" foregroundColor="#00f6f2e8" halign="left" valign="center" transparent="1" zPosition="2" />
+
+        <eLabel position="920,1016" size="18,44" backgroundColor="#00e0b248" zPosition="2" />
+        <widget name="key_yellow" position="952,1008" size="360,60" font="Regular;32" foregroundColor="#00f6f2e8" halign="left" valign="center" transparent="1" zPosition="2" />
+
+        <eLabel position="1352,1016" size="18,44" backgroundColor="#004a90d9" zPosition="2" />
+        <widget name="key_blue" position="1384,1008" size="360,60" font="Regular;32" foregroundColor="#00f6f2e8" halign="left" valign="center" transparent="1" zPosition="2" />
+    </screen>
+
+    <!-- Native WQHD Adhkar Browser Screen -->
+    <screen name="AdhkarBrowserScreen" position="center,center" size="1820,1020" title="Adhkar-mizou1984 - الأذكار" backgroundColor="#0f0c1f1a">
+        <eLabel position="0,0" size="1820,110" backgroundColor="#002c5448" zPosition="1" />
+        <widget name="cat_title" position="64,22" size="1200,66" font="Regular;44" foregroundColor="#00e3c47d" halign="right" valign="center" transparent="1" zPosition="2" />
+        <widget name="counter" position="64,30" size="340,50" font="Regular;32" foregroundColor="#00b4c9c0" halign="left" valign="center" transparent="1" zPosition="2" />
+
+        <widget name="dhikr_title" position="86,158" size="1648,80" font="Regular;48" foregroundColor="#00c8a25a" halign="center" valign="center" transparent="1" zPosition="2" />
+        <widget name="dhikr_text" position="96,264" size="1628,510" font="Regular;54" foregroundColor="#00f6f2e8" halign="center" valign="center" transparent="1" zPosition="2" />
+        <widget name="dhikr_ref" position="86,804" size="1648,64" font="Regular;32" foregroundColor="#00b4c9c0" halign="center" valign="center" transparent="1" zPosition="2" />
+
+        <eLabel position="64,894" size="1692,2" backgroundColor="#002c5448" zPosition="1" />
+        <widget name="nav_hint" position="64,918" size="1692,62" font="Regular;30" foregroundColor="#00e3c47d" halign="center" valign="center" transparent="1" zPosition="2" />
+    </screen>
+</skin>

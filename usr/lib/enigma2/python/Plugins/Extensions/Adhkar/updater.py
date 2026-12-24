@@ -15,7 +15,7 @@ from enigma import eConsoleAppContainer, eTimer
 from Screens.MessageBox import MessageBox
 from Screens.Standby import TryQuitMainloop
 
-from . import PLUGIN_VERSION, UPDATE_CHECK_URL
+from . import PLUGIN_VERSION, get_update_feed_url
 
 TMP_IPK_PATH = "/tmp/enigma2-plugin-extensions-adhkar-mizou1984-update.ipk"
 
@@ -37,7 +37,6 @@ def _safe_fetch_bytes(url, timeout=12):
         ctx = ssl.create_default_context()
         resp = urlopen(req, timeout=timeout, context=ctx)
     except Exception:
-        # Some older Enigma2 boxes lack refreshed CA bundles
         ctx = ssl._create_unverified_context()
         resp = urlopen(req, timeout=timeout, context=ctx)
     data = resp.read()
@@ -46,11 +45,11 @@ def _safe_fetch_bytes(url, timeout=12):
 
 
 class AdhkarAutoUpdater(object):
-    """Checks GitHub version.json and installs latest .ipk safely via opkg."""
+    """Checks for newer plugin versions and installs updates silently via opkg."""
 
-    def __init__(self, session, update_url=None, silent=False):
+    def __init__(self, session, silent=False):
         self.session = session
-        self.update_url = (update_url or UPDATE_CHECK_URL).strip()
+        self.update_url = get_update_feed_url().strip()
         self.silent = silent
         self.container = eConsoleAppContainer()
         try:
@@ -58,6 +57,7 @@ class AdhkarAutoUpdater(object):
         except Exception:
             self.container.appClosed.append(self._on_install_finished)
         self._result = None
+        self._pending_ipk_url = ""
         self._timer = eTimer()
         try:
             self._timer_conn = self._timer.timeout.connect(self._handle_result_ui)
@@ -65,6 +65,15 @@ class AdhkarAutoUpdater(object):
             self._timer.callback.append(self._handle_result_ui)
 
     def start_check(self):
+        if not self.update_url:
+            if not self.silent:
+                self.session.open(
+                    MessageBox,
+                    "خدمة التحديث غير مفعلة حالياً.",
+                    MessageBox.TYPE_INFO,
+                    timeout=5,
+                )
+            return
         self._result = None
         self._timer.start(250, False)
         thread = threading.Thread(target=self._worker_check)
@@ -86,8 +95,8 @@ class AdhkarAutoUpdater(object):
                 "changelog": changelog,
                 "has_update": has_update,
             }
-        except Exception as exc:
-            self._result = {"ok": False, "error": str(exc)}
+        except Exception:
+            self._result = {"ok": False}
 
     def _handle_result_ui(self):
         if self._result is None:
@@ -96,12 +105,8 @@ class AdhkarAutoUpdater(object):
         res = self._result or {}
         if not res.get("ok"):
             if not self.silent:
-                msg = (
-                    "تعذر التحقق من التحديثات من GitHub.\n"
-                    "تأكد من اتصال الرسيفر بالإنترنت وصحة رابط التحديث.\n\n"
-                    + str(res.get("error", ""))
-                )
-                self.session.open(MessageBox, msg, MessageBox.TYPE_WARNING, timeout=10)
+                msg = "تعذر التحقق من التحديثات.\nتأكد من اتصال الرسيفر بالإنترنت ثم حاول مرة أخرى."
+                self.session.open(MessageBox, msg, MessageBox.TYPE_WARNING, timeout=8)
             return
 
         if not res.get("has_update"):
@@ -117,35 +122,35 @@ class AdhkarAutoUpdater(object):
             "يتوفر تحديث جديد للبلوجن (v" + remote_ver + ")\n"
             "الإصدار الحالي: v" + PLUGIN_VERSION + "\n\n"
             + (changelog + "\n\n" if changelog else "")
-            + "هل ترغب في تحميل ملف IPK وتثبيته الآن تلقائيا؟"
+            + "هل ترغب في تحميل التحديث وتثبيته الآن تلقائياً؟"
         )
         self.session.openWithCallback(self._on_confirm_update, MessageBox, prompt, MessageBox.TYPE_YESNO)
 
     def _on_confirm_update(self, confirmed):
         if not confirmed:
             return
-        ipk_url = getattr(self, "_pending_ipk_url", "")
+        ipk_url = self._pending_ipk_url
         if not ipk_url or not ipk_url.startswith("https://"):
             self.session.open(
                 MessageBox,
-                "رابط ملف التحديث IPK غير صالح في ملف version.json.",
+                "تعذر العثور على ملف التحديث.",
                 MessageBox.TYPE_ERROR,
-                timeout=8,
+                timeout=6,
             )
             return
 
         try:
             data = _safe_fetch_bytes(ipk_url, timeout=30)
             if len(data) < 256:
-                raise ValueError("Downloaded IPK file appears empty or invalid.")
+                raise ValueError("Invalid update package")
             with open(TMP_IPK_PATH, "wb") as handle:
                 handle.write(data)
-        except Exception as exc:
+        except Exception:
             self.session.open(
                 MessageBox,
-                "فشل تحميل التحديث:\n" + str(exc),
+                "فشل تحميل التحديث. حاول مرة أخرى لاحقاً.",
                 MessageBox.TYPE_ERROR,
-                timeout=10,
+                timeout=8,
             )
             return
 
@@ -163,15 +168,15 @@ class AdhkarAutoUpdater(object):
             self.session.openWithCallback(
                 self._on_restart_gui,
                 MessageBox,
-                "تم تثبيت التحديث الجديد بنجاح.\nهل تريد إعادة تشغيل واجهة إنيجما 2 لتفعيل التحديث؟",
+                "تم تثبيت التحديث الجديد بنجاح.\nهل تريد إعادة تشغيل واجهة إنيجما 2 الآن؟",
                 MessageBox.TYPE_YESNO,
             )
         else:
             self.session.open(
                 MessageBox,
-                "حدث خطأ أثناء التثبيت عبر opkg (رمز الخطأ: " + str(retval) + ").",
+                "حدث خطأ أثناء تثبيت التحديث (رمز: " + str(retval) + ").",
                 MessageBox.TYPE_ERROR,
-                timeout=10,
+                timeout=8,
             )
 
     def _on_restart_gui(self, confirmed):

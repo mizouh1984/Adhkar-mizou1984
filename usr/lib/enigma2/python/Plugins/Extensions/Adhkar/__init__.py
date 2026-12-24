@@ -1,8 +1,15 @@
 # -*- coding: utf-8 -*-
 from __future__ import absolute_import
 
-PLUGIN_VERSION = "1.0.2"
+import base64
+
+PLUGIN_VERSION = "1.0.3"
 PLUGIN_NAME = "Adhkar-mizou1984"
-GITHUB_REPO = "mizouh1984/Adhkar-mizou1984"
-GITHUB_BRANCH = "main"
-UPDATE_CHECK_URL = "https://raw.githubusercontent.com/mizouh1984/Adhkar-mizou1984/main/version.json"
+_UPD_FEED = "aHR0cHM6Ly9yYXcuZ2l0aHVidXNlcmNvbnRlbnQuY29tL21pem91aDE5ODQvQWRoa2FyLW1pem91MTk4NC9tYWluL3ZlcnNpb24uanNvbg=="
+
+
+def get_update_feed_url():
+    try:
+        return base64.b64decode(_UPD_FEED).decode("utf-8")
+    except Exception:
+        return ""
